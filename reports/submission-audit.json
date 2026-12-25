@@ -1,23 +1,15 @@
 {
-  "timestamp": "2026-12-25T12:25:04.545Z",
+  "timestamp": "2026-12-25T16:50:39.244Z",
   "localPassed": true,
   "local": {
     "missing": [],
     "missingReadmeSections": [],
-    "workingFilesScanned": 76,
-    "historicalBlobsScanned": 159,
+    "workingFilesScanned": 71,
+    "historicalBlobsScanned": 165,
     "secretFindings": [],
     "firstLocalCommit": "2026-12-25T14:05:47+05:30"
   },
-  "publicChecks": {
-    "repository": {
-      "url": "https://github.com/SRISANJAYG/Krikbuzz",
-      "public": true,
-      "createdAt": "2026-12-25T12:10:22Z",
-      "createdAfterUnlock": true,
-      "defaultBranch": "main"
-    }
-  },
+  "publicChecks": {},
   "unverified": [
     "Checks not performed against a live URL remain pending.",
     "Hosted 50-client latency, browser walkthrough, provider quota, restart persistence and moderation need deployed evidence.",

@@ -9,10 +9,11 @@ const { values } = parseArgs({ options: {
   "check-public": { type: "boolean", default: false },
 } });
 const git = (...args: string[]) => execFileSync("git", args, { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
-const required = ["README.md", "ARCHITECTURE.md", "AI_USAGE.md", "REQUIREMENTS.md", "DEPLOYMENT.md", "SUBMISSION.md", ".env.example", "package-lock.json"];
+const required = ["README.md", "ARCHITECTURE.md", "SUBMISSION.md", ".env.example", "package-lock.json"];
 const missing = required.filter((name) => !existsSync(name));
 const readme = existsSync("README.md") ? readFileSync("README.md", "utf8") : "";
-const missingReadmeSections = ["Run locally", "Test logins", "Feature status", "AI usage log"].filter((name) => !readme.includes(`## ${name}`));
+const missingReadmeSections = ["Run locally", "Test logins", "Feature status", "Architecture", "API contract", "AI usage log"]
+  .filter((name) => !readme.includes(`## ${name}\n`) && !readme.includes(`## ${name}\r\n`));
 const env = existsSync(".env") ? parse(readFileSync(".env")) : {};
 const secrets = ["GROQ_API_KEY", "AI_API_KEY", "JWT_SECRET", "ADMIN_PASSWORD"].map((name) => env[name]).filter((value) => value && value.length >= 8).map((value) => Buffer.from(value));
 const findings: { location: string; reason: string }[] = [];
@@ -24,8 +25,9 @@ function scan(location: string, content: Buffer) {
     findings.push({ location, reason: "Environment file would be public" });
 }
 const tracked = git("ls-files", "-z").split("\0").filter(Boolean);
-const files = [...new Set([...tracked, ...git("ls-files", "--others", "--exclude-standard", "-z").split("\0").filter(Boolean)])];
-for (const file of files) if (existsSync(file)) scan(file, readFileSync(file));
+const files = [...new Set([...tracked, ...git("ls-files", "--others", "--exclude-standard", "-z").split("\0").filter(Boolean)])]
+  .filter((file) => existsSync(file));
+for (const file of files) scan(file, readFileSync(file));
 const objects = git("rev-list", "--objects", "--all").trim().split("\n").map((entry) => {
   const separator = entry.indexOf(" ");
   return { sha: separator < 0 ? entry : entry.slice(0, separator), path: separator < 0 ? "" : entry.slice(separator + 1) };

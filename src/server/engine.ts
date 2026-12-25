@@ -147,20 +147,21 @@ async function commitDelivery(
         match.fixture,
         1 - innings.batting_team,
       );
-      if (innings.batting_team === 1)
-        await createInnings(
-          client,
-          match,
-          match.current_innings + 1,
-          match.fixture,
-          1,
-        );
       innings = (
         await client.query<InningsRow>(
           "SELECT * FROM innings WHERE match_id=$1 AND id=$2",
           [id, match.current_innings],
         )
       ).rows[0];
+    }
+    // Open the next fixture while this one is still in play. Opening it
+    // during the first innings gives fans time even after a one-ball chase.
+    if (innings.status === "pending" || match.last_seq === 0) {
+      if (innings.batting_team === 0)
+        await createInnings(client, match, innings.id + 1, match.fixture, 1);
+      await createInnings(
+        client, match, innings.id + 2 - innings.batting_team, match.fixture + 1, 0,
+      );
     }
     const over = Math.floor(innings.legal_balls / 6) + 1;
     await client.query(

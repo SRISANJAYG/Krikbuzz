@@ -128,6 +128,11 @@ function Predictions({
   const [feedback, setFeedback] = useState("");
   const [busy, setBusy] = useState(false);
   const [revision, setRevision] = useState(0);
+  function targetLabel(target: Match["predictionTargets"][number]) {
+    const battingTeam = target.battingTeam ?? (target.innings - 1) % 2;
+    const fixture = target.fixture ?? Math.ceil(target.innings / 2);
+    return `Match ${fixture} · ${battingTeam === 0 ? "1st" : "2nd"} innings · ${score.teams[battingTeam]} · Over ${target.over}`;
+  }
   const targets = JSON.stringify(score.predictionTargets);
   useEffect(() => {
     let active = true;
@@ -182,7 +187,7 @@ function Predictions({
       </div>
       <p className="muted">
         Choose the total runs in an over, including extras. Picks lock on its
-        first delivery.
+        first delivery. You can pick an opening over before its innings starts.
       </p>
       {score.predictionTargets.map((target) => {
         const saved = picks.find(
@@ -193,7 +198,7 @@ function Predictions({
           <section className="target" key={`${target.innings}:${target.over}`}>
             <div className="row">
               <h3>
-                Innings {target.innings} · Over {target.over}
+                {targetLabel(target)}
               </h3>
               <span
                 className={`pill ${target.status === "open" ? "open" : ""}`}
@@ -236,7 +241,7 @@ function Predictions({
             {picks.slice(0, 12).map((pick) => (
               <div className="row" key={pick.id}>
                 <span>
-                  Innings {pick.innings} · Over {pick.over}{" "}
+                  {targetLabel(pick)}{" "}
                   <strong>{pick.bucket}</strong>
                 </span>
                 <span>

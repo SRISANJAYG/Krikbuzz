@@ -77,7 +77,9 @@ export async function matchState(
   ).rows[0];
   const targets = (
     await client.query(
-      "SELECT innings, over_number AS over,status FROM prediction_targets WHERE match_id=$1 AND status IN ('open','locked') ORDER BY innings,over_number",
+      `SELECT t.innings,t.over_number AS over,t.status,i.fixture,i.batting_team AS "battingTeam"
+       FROM prediction_targets t JOIN innings i ON i.match_id=t.match_id AND i.id=t.innings
+       WHERE t.match_id=$1 AND t.status IN ('open','locked') ORDER BY t.innings,t.over_number`,
       [id],
     )
   ).rows;
@@ -148,6 +150,7 @@ export async function balls(
     wicket: row.wicket,
     score: row.snapshot,
     commentary: row.commentary,
+    commentarySource: row.commentary_source,
   }));
 }
 export async function leaderboard(

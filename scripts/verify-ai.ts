@@ -1,6 +1,6 @@
 import "dotenv/config";
 import assert from "node:assert/strict";
-import { mkdir, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { randomBytes } from "node:crypto";
 import { spawnSync } from "node:child_process";
@@ -16,6 +16,7 @@ databaseUrl.pathname = `/${databaseName}`;
 const checks: string[] = [];
 let providerDetails:
   { name: string; model: string; endpoint: string } | undefined;
+let providerFailure: { status: number; code: string; retryAfterSeconds?: number } | undefined;
 let cleanupPool: (() => Promise<void>) | undefined;
 let stopWorker: (() => Promise<void>) | undefined;
 let closeSockets: (() => Promise<void>) | undefined;
@@ -46,7 +47,7 @@ try {
   assert.equal(migrated.status, 0, "Verification database migration failed.");
   const { providerConfig, createHostedProvider, ProviderError } =
     await import("../src/server/providers.js");
-  const { AiService, startCommentary, factualCommentary } =
+  const { AiService, startCommentary } =
     await import("../src/server/ai.js");
   const { createApp } = await import("../src/server/app.js");
   const { pool } = await import("../src/server/db.js");
@@ -73,6 +74,8 @@ try {
     try {
       return await transport(instruction, input, options);
     } catch (error) {
+      if (error instanceof ProviderError)
+        providerFailure = { status: error.status, code: error.code, retryAfterSeconds: error.retryAfterSeconds };
       if (
         !(error instanceof ProviderError) ||
         error.status !== 429 ||
@@ -113,17 +116,16 @@ try {
     { batterRuns: 6, extraType: null, wicket: false },
     { batterRuns: 4, extraType: "no-ball" as const, wicket: false },
     { batterRuns: 0, extraType: null, wicket: false },
+    { batterRuns: 0, extraType: "wide" as const, wicket: false },
+    { batterRuns: 0, extraType: null, wicket: true },
+    { batterRuns: 0, extraType: null, wicket: false },
+    { batterRuns: 0, extraType: null, wicket: false },
+    { batterRuns: 0, extraType: null, wicket: false },
   ];
   let latest: BallEvent | undefined;
   for (const outcome of outcomes)
     latest = await recordDelivery("demo", outcome, publish);
   assert(latest);
-  const history = await balls("demo", 0);
-  for (const ball of history.slice(0, -1))
-    await pool.query(
-      "UPDATE deliveries SET commentary=$2 WHERE match_id='demo' AND seq=$1",
-      [ball.seq, factualCommentary(ball)],
-    );
   const events: SocketEvent[] = [];
   socket = new WebSocket(
     `${base.replace("http", "ws")}/ws?matchId=demo&since=${latest.seq}`,
@@ -147,15 +149,12 @@ try {
       (event) => event.type === "commentary" && event.seq === latest!.seq,
     ),
   );
-  const stored = (await request("/matches/demo/balls?since=4")).data.balls[0];
-  assert(
-    [
-      factualCommentary(latest, "plain"),
-      factualCommentary(latest, "lively"),
-    ].includes(stored.commentary),
-  );
+  const stored = (await request("/matches/demo/balls?since=0")).data.balls as BallEvent[];
+  assert.equal(stored.length, outcomes.length);
+  assert(stored.every((ball) => ball.commentarySource === "provider" && ball.commentary));
+  assert.equal(events.filter((event) => event.type === "commentary" && event.source === "provider").length, outcomes.length);
   checks.push(
-    "Real provider commentary validates, persists in PostgreSQL, appears in REST replay, and reaches the WebSocket.",
+    "Ten separate real-provider commentary lines validate in one batch and each persists, replays, and reaches the WebSocket.",
   );
 
   const signup = await request("/auth/signup", {
@@ -223,7 +222,7 @@ try {
     },
     {
       question: "What happened in the recent deliveries?",
-      expected: "#4 5 runs (no-ball)",
+      expected: `#${latest.seq} 0 runs`,
     },
   ];
   for (const item of questions) {
@@ -260,7 +259,7 @@ try {
     { batterRuns: 3, extraType: null, wicket: false },
     publish,
   );
-  stopWorker = startCommentary(ai, publish);
+  stopWorker = startCommentary(ai, publish, { batchSize: 10, maxWaitMs: 0 });
   await until(async () =>
     Boolean(
       (await balls("demo", fallbackBall.seq - 1, fallbackBall.seq))[0]
@@ -269,6 +268,7 @@ try {
   );
   await stopWorker();
   stopWorker = undefined;
+  assert.equal((await balls("demo", fallbackBall.seq - 1, fallbackBall.seq))[0].commentarySource, "fallback");
   const fallback = await request("/matches/demo/ask", {
     question: "What is the current score?",
   });
@@ -302,6 +302,7 @@ try {
       2,
     ) + "\n",
   );
+  await copyFile("reports/hosted-ai.json", "reports/hosted-ai-latest-attempt.json");
   console.log(checks.join("\n"));
 } catch (error) {
   const cause = error instanceof Error ? error.cause : undefined;
@@ -309,7 +310,7 @@ try {
     cause && typeof cause === "object" && "status" in cause ? cause : error;
   const diagnostic = failure as { status?: number; code?: string };
   await writeFile(
-    "reports/hosted-ai.json",
+    "reports/hosted-ai-latest-attempt.json",
     JSON.stringify(
       {
         timestamp: new Date().toISOString(),
@@ -317,7 +318,7 @@ try {
         provider: providerDetails,
         checks,
         reason: error instanceof Error ? error.message : "Verification failed",
-        diagnostic: { status: diagnostic.status, code: diagnostic.code },
+        diagnostic: providerFailure ?? { status: diagnostic.status, code: diagnostic.code },
         unverified: ["Successful completion of all live-provider checks."],
       },
       null,
@@ -325,7 +326,9 @@ try {
     ) + "\n",
   );
   console.error(error instanceof Error ? error.message : "Verification failed");
-  if (diagnostic.code)
+  if (providerFailure)
+    console.error(`Provider diagnostic: HTTP ${providerFailure.status} (${providerFailure.code})`);
+  else if (diagnostic.status && diagnostic.code)
     console.error(
       `Provider diagnostic: HTTP ${diagnostic.status} (${diagnostic.code})`,
     );

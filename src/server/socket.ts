@@ -99,11 +99,17 @@ export function attachSockets(
         if (!batch.length) throw new Error("Replay history is incomplete.");
         for (const ball of batch) deliver(ball);
         // Yield to network backpressure between bounded replay batches.
+        const drainDeadline = Date.now() + 5000;
         while (
           socket.bufferedAmount > 256 * 1024 &&
           socket.readyState === WebSocket.OPEN
-        )
+        ) {
+          if (Date.now() >= drainDeadline) {
+            socket.terminate();
+            return;
+          }
           await new Promise((resolve) => setTimeout(resolve, 10));
+        }
       }
       send({ type: "history", messages: await chatHistory(id) });
       send(await leaderboard(id));

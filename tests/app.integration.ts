@@ -18,15 +18,20 @@ import { generateSummary } from "../src/server/summaries.js";
 import type { BallEvent, SocketEvent, User } from "../src/shared/types.js";
 
 let mode = "allow";
+let moderationGate: Promise<void> | undefined;
+let waitingModerations = 0;
 const provider: Provider = async (instruction, input) => {
   if (mode === "error") throw new Error("Provider unavailable");
   if (mode === "invalid") return { malformed: true };
-  if (mode === "stall")
-    await new Promise((resolve) => setTimeout(resolve, 200));
-  if (instruction.includes("Moderate")) return { allow: mode !== "block" };
+  if (instruction.includes("Moderate")) {
+    if (moderationGate) {
+      waitingModerations++;
+      await moderationGate;
+    }
+    return { allow: mode !== "block" };
+  }
   if (instruction.includes("Arrange"))
     return { order: ["score", "batter", "over"] };
-  if (instruction.includes("Choose")) return { style: "lively" };
   const question = (input as { question: string }).question;
   return {
     intent: question.includes("fixture") ? "top-scorer" : "unsupported",
@@ -430,7 +435,7 @@ test("moderation allow, block, invalid output and outages keep rejected chat pri
   assert.equal(history[0].text, "Great shot!");
   mode = "allow";
 });
-test("concurrent chat attempts reserve slots before a stalled provider", async () => {
+test("five stalled moderations do not block committed delivery publication", { timeout: 20000 }, async () => {
   const id = randomUUID();
   await pool.query(
     "INSERT INTO users VALUES ($1,'limit@example.test','Limit Fan','unused','fan',now())",
@@ -441,17 +446,68 @@ test("concurrent chat attempts reserve slots before a stalled provider", async (
     issuer: "krikbuzz",
     expiresIn: "1h",
   });
-  mode = "stall";
+  await fixture("chat-stall");
+  const client = socket("chat-stall", 0);
+  let releaseModeration = () => {};
+  moderationGate = new Promise<void>((resolve) => { releaseModeration = resolve; });
+  waitingModerations = 0;
   const pending = Array.from({ length: 6 }, (_, index) =>
-    request("/matches/demo/chat", { text: `message ${index}` }, bearer),
+    request("/matches/chat-stall/chat", { text: `message ${index}` }, bearer),
   );
-  const start = Date.now();
-  await deliver("demo");
-  assert(Date.now() - start < 200);
+  try {
+    await waitFor(() => waitingModerations === 5);
+    await waitFor(() => client.events.some((event) => event.type === "leaderboard"));
+    const ball = await deliver("chat-stall");
+    await waitFor(() => client.events.some((event) => event.type === "ball" && event.seq === ball.seq));
+    assert.equal((await balls("chat-stall", 0))[0].seq, ball.seq);
+    assert.deepEqual((await request("/matches/chat-stall/chat")).data.messages, []);
+  } finally {
+    moderationGate = undefined;
+    releaseModeration();
+    client.ws.terminate();
+  }
   const results = await Promise.all(pending);
   assert.equal(results.filter((result) => result.status === 201).length, 5);
   assert.equal(results.filter((result) => result.status === 429).length, 1);
-  mode = "allow";
+});
+test("opening bets are available before the first ball across two fixture boundaries", async () => {
+  await fixture("opening-picks");
+  const id = "opening-picks";
+  let seq = 0;
+  const next = async (outcome: Outcome) => {
+    const event = await deliver(id, outcome);
+    assert.equal(event.seq, ++seq);
+    return event;
+  };
+  for (let fixtureNumber = 1; fixtureNumber <= 3; fixtureNumber++) {
+    const innings = fixtureNumber * 2 - 1;
+    const first = await next(fixtureNumber === 1 ? dot : wide);
+    assert.equal(first.innings, innings);
+    assert.equal(first.score.fixture, fixtureNumber);
+    assert(first.score.predictionTargets.some((target) =>
+      target.innings === innings && target.over === 1 && target.status === "locked"));
+    assert.equal((await request(`/matches/${id}/predictions`, {
+      innings, over: 1, bucket: "0-5",
+    }, token)).status, 409);
+    if (fixtureNumber !== 1) {
+      for (let ball = 0; ball < 6; ball++) await next(dot);
+      const history = (await request(`/matches/${id}/predictions`, undefined, token)).data.picks;
+      assert.equal(history.find((pick: { innings: number }) => pick.innings === innings).points, 10);
+    }
+    if (fixtureNumber === 3) break;
+    const future = first.score.predictionTargets.find((target) =>
+      target.fixture === fixtureNumber + 1 && target.battingTeam === 0 && target.over === 1);
+    assert(future && future.status === "open");
+    assert.equal(future.innings, innings + 2);
+    assert.equal((await request(`/matches/${id}/predictions`, {
+      innings: future.innings, over: 1, bucket: "0-5",
+    }, token)).status, 201);
+    for (let ball = 0; ball < 10; ball++) await next({ ...dot, wicket: true });
+    const chase = await next({ ...dot, batterRuns: 6 });
+    assert(chase.score.completed && chase.innings === innings + 1);
+    assert(chase.score.predictionTargets.some((target) =>
+      target.innings === future.innings && target.status === "open"));
+  }
 });
 test("Ask uses stored credited runs, scopes, ties, and unavailable data", async () => {
   await fixture("ask");
@@ -484,9 +540,35 @@ test("Ask uses stored credited runs, scopes, ties, and unavailable data", async 
     /fixture 1/,
   );
 });
+test("Ask keeps its fixture and delivery cutoff while a slow answer crosses rollover", async () => {
+  const id = "ask-rollover";
+  await fixture(id);
+  for (let ball = 0; ball < 10; ball++) await deliver(id, { ...dot, wicket: true });
+  const chase = await deliver(id, one);
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  let entered = false;
+  const slow = new AiService(async () => {
+    entered = true;
+    await gate;
+    return { intent: "top-scorer", scope: "fixture" };
+  });
+  const asking = slow.ask(id, "Top scorer in this fixture?");
+  try {
+    await waitFor(() => entered);
+    const newFixture = await deliver(id, { ...dot, batterRuns: 6 });
+    assert.equal(newFixture.score.fixture, 2);
+  } finally {
+    release();
+  }
+  const answer = await asking;
+  assert.match(answer, new RegExp(`ball #${chase.seq}, in fixture 1`));
+  assert.match(answer, /I\. Khan is the top scorer with 1 runs/);
+  assert(!answer.includes("6 runs"));
+});
 test("commentary worker recovers pending rows and persists factual fallback", async () => {
   mode = "invalid";
-  const stop = startCommentary(ai, publish);
+  const stop = startCommentary(ai, publish, { batchSize: 10, maxWaitMs: 0 });
   try {
     await waitFor(async () =>
       Boolean(
@@ -502,11 +584,11 @@ test("commentary worker recovers pending rows and persists factual fallback", as
   }
   const saved = (
     await pool.query(
-      "SELECT commentary FROM deliveries WHERE commentary IS NOT NULL",
+      "SELECT commentary,commentary_source FROM deliveries WHERE commentary IS NOT NULL",
     )
   ).rows;
   assert(saved.length > 0);
-  assert(saved.every((row) => typeof row.commentary === "string"));
+  assert(saved.every((row) => typeof row.commentary === "string" && row.commentary_source === "fallback"));
   mode = "allow";
 });
 test("innings summaries preserve tied leaders, tied overs, and persisted facts", async () => {

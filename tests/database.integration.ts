@@ -44,18 +44,18 @@ test("migrations, demo seed, and admin provisioning work in an isolated database
     assert.equal(matches.rowCount, 1);
     assert.equal(matches.rows[0].last_seq, 0);
     assert.equal(matches.rows[0].rosters.length, 2);
-    assert.equal((await database.query("SELECT * FROM innings")).rowCount, 2);
+    assert.equal((await database.query("SELECT * FROM innings")).rowCount, 3);
     assert.equal(
       (
         await database.query(
           "SELECT * FROM prediction_targets WHERE status = 'open'",
         )
       ).rowCount,
-      2,
+      3,
     );
     assert.equal(
       (await database.query("SELECT * FROM schema_migrations")).rowCount,
-      3,
+      4,
     );
     const users = await database.query("SELECT * FROM users");
     assert.equal(users.rowCount, 1);

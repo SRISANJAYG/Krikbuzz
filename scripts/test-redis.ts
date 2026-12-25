@@ -44,7 +44,20 @@ const mock = createServer(async (request, response) => {
       await new Promise((resolve) => setTimeout(resolve, 250));
     result = { allow: !input.text.includes("blocked") };
   }
-  if (instruction.includes("Choose")) result = { style: "plain" };
+  if (input.deliveries) {
+    result = { lines: input.deliveries.map((ball: {
+      seq: number; batter: string; outcome: string; runs: string; extras: string;
+    }) => {
+      const clauses: Record<string, string> = {
+        dot: `A dot ball to ${ball.batter}`,
+        wicket: `${ball.batter} is dismissed`,
+        wide: `Wide ball adds ${ball.extras}`,
+        "no-ball": `${ball.batter} scores ${ball.runs} off a no-ball with ${ball.extras}`,
+        runs: `${ball.batter} scores ${ball.runs}`,
+      };
+      return { seq: ball.seq, line: clauses[ball.outcome] + "." };
+    }) };
+  }
   if (instruction.includes("Arrange"))
     result = { order: ["score", "batter", "over"] };
   response.writeHead(200, { "Content-Type": "application/json" });

@@ -60,6 +60,8 @@ Wides and no-balls do not advance overs. Batter runs exclude extras. The simulat
 
 Prediction submission takes the same match lock as scoring. A wide or no-ball locks the over just as a legal first delivery does. The unique user/over constraint enforces one pick. A correct bucket earns 10, an adjacent bucket 3, and the remaining bucket 0. An innings ending in an unfinished over voids that over's picks with zero points.
 
+The engine opens the next fixture's first-over target during the preceding fixture's first innings, so even a one-ball chase leaves a voting window. Future innings retain their allocated IDs when they become active. The scoring transaction still locks each target on its first delivery. Migration 004 prepares upcoming targets for existing databases without changing the current fixture or delivery cursor.
+
 The scorecard derives boundaries, partnerships and bowling from deliveries at the snapshot's sequence. The last five fielders rotate one over each. Old deliveries did not store a bowler; historical assignment is inferred with that same simulation rule. This choice is documented rather than presented as external cricket data.
 
 ## Replay and recovery
@@ -74,11 +76,11 @@ Passwords use Argon2id. Expiring HS256 JWTs include an issuer; authenticated req
 
 Provider keys live in server environment variables. The provider adapter enforces a deadline, concurrency cap, safe errors, JSON validation and configurable budgets. Groq uses its own key and fixed endpoint. Client code receives no provider secret.
 
-The model selects a commentary style; server templates fill names and numbers from that ball only. Every committed delivery receives a persisted line asynchronously. Validated styles are cached by outcome; outages or exhausted background budgets use factual wording. This is AI-assisted commentary with caching and fallback, not one fresh provider request for every delivery.
+The asynchronous commentary worker sends a batch of isolated delivery facts to the model, which writes a short line for each sequence. A strict cricket grammar checks every name, count, outcome and optional score against its own delivery. The worker commits each line and its source before publication. Invalid mappings, ungrounded lines, provider failures, quota exhaustion and stale queued work use factual fallback. Batching reduces request volume at the cost of waiting up to one batch interval for normal commentary.
 
 Ask captures a fixture, innings and sequence watermark before model classification. Only supported intents/scopes survive schema validation. Server queries compute facts at that bound, including tied leaders and runs credited to the bat, then render the answer. Unsupported or ambiguous requests are refused or clarified. Common questions retain deterministic classification during outages. The model cannot provide arbitrary SQL or supply score values.
 
-Moderation must return a validated allow/deny decision. Denial returns 422; provider failure or invalid output returns 503, with no stored or broadcast chat. Summaries have three server-computed highlights; the model can only order their keys. See [AI_USAGE.md](AI_USAGE.md).
+Moderation must return a validated allow/deny decision. Denial returns 422. Provider failure or invalid output returns 503, and no chat is stored or broadcast. Summaries have three server-computed highlights. The model can only order their keys. See the [AI usage log](README.md#ai-usage-log).
 
 ## Scaling and trade-offs
 
@@ -98,4 +100,4 @@ At 100,000 connections, socket memory, proxy limits, outbound bandwidth and reco
 
 Unit and isolated integration tests cover scoring, prediction races, forced replay races, AI failures, roles and persistence. Chrome checks cover mobile layouts, keyboard access, contrast and offline recovery. The same-host 50-client test uses a shared monotonic clock; those timings are not remote-hosting measurements. Redis interruption and elected-process failover have separate recorded checks.
 
-See [reports/verification.md](reports/verification.md), [REQUIREMENTS.md](REQUIREMENTS.md), and [DEPLOYMENT.md](DEPLOYMENT.md). Public HTTPS/WSS, hosted fan-out latency, reviewer access and continued availability through 31 January 2027 must be verified after deployment. Recorded real-provider tests are point-in-time evidence, not a guarantee of future free-tier quota.
+See the [local verification record](reports/verification.md), [API contract](README.md#api-contract), and [deployment instructions](README.md#containers-and-deployment). Public HTTPS/WSS, hosted fan-out latency, and reviewer access must be verified after deployment. The submission requires availability through 31 January 2027.

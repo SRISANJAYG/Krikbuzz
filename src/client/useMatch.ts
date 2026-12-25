@@ -65,7 +65,7 @@ export function useMatch() {
     let current: SavedMatch | null = null;
     let delay = 500;
     const controller = new AbortController();
-    const commentary = new Map<number, string>();
+    const commentary = new Map<number, Extract<SocketEvent, { type: "commentary" }>>();
     function save() {
       if (!current) return;
       setScore(current.score);
@@ -125,7 +125,7 @@ export function useMatch() {
               saved.score?.lastSeq === saved.cursor &&
               Array.isArray(saved.feed)
             )
-              current = saved;
+              current = saved.cursor === match.lastSeq ? { ...saved, score: match } : saved;
           } catch {
             /* Start from a server snapshot when stored state cannot be read. */
           }
@@ -139,7 +139,7 @@ export function useMatch() {
             const tail = history.balls.slice(-100);
             const last = tail.at(-1);
             current = {
-              score: last?.score || match,
+              score: last && last.seq !== match.lastSeq ? last.score : match,
               cursor: last?.seq ?? match.lastSeq,
               feed: tail,
             };
@@ -152,9 +152,7 @@ export function useMatch() {
           `${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}/ws?matchId=demo&since=${cursor}`,
         );
         socket.onopen = () => {
-          delay = 500;
-          setConnection("Live");
-          setError("");
+          setConnection("Catching up");
         };
         socket.onmessage = (message) => {
           const event = JSON.parse(message.data) as SocketEvent;
@@ -165,9 +163,11 @@ export function useMatch() {
               return;
             }
             cursor = event.seq;
+            const update = commentary.get(event.seq);
             const ball = {
               ...event,
-              commentary: commentary.get(event.seq) || event.commentary,
+              commentary: update?.text ?? event.commentary,
+              commentarySource: update?.source ?? event.commentarySource,
             };
             commentary.delete(event.seq);
             current = {
@@ -177,18 +177,22 @@ export function useMatch() {
             };
             save();
           } else if (event.type === "commentary" && current) {
-            commentary.set(event.seq, event.text);
-            current.feed = current.feed.map((ball) =>
-              ball.seq === event.seq
-                ? { ...ball, commentary: event.text }
-                : ball,
-            );
+            if (event.seq > cursor) commentary.set(event.seq, event);
+            let changed = false;
+            current.feed = current.feed.map((ball) => {
+              if (ball.seq !== event.seq) return ball;
+              changed = true;
+              return { ...ball, commentary: event.text, commentarySource: event.source };
+            });
             if (commentary.size > 200)
               commentary.delete(commentary.keys().next().value!);
-            save();
-          } else if (event.type === "leaderboard")
+            if (changed) save();
+          } else if (event.type === "leaderboard") {
             setStandings((old) => (event.version >= old.version ? event : old));
-          else if (event.type === "chat") mergeChat([event]);
+            delay = 500;
+            setConnection("Live");
+            setError("");
+          } else if (event.type === "chat") mergeChat([event]);
           else if (event.type === "history") mergeChat(event.messages);
           else if (event.type === "summary") mergeSummaries([event]);
           else if (event.type === "watermark" && event.seq > cursor)
@@ -231,11 +235,12 @@ export function useMatch() {
               const text = new Map(
                 history.balls
                   .filter((ball) => ball.commentary)
-                  .map((ball) => [ball.seq, ball.commentary]),
+                  .map((ball) => [ball.seq, ball]),
               );
               current.feed = current.feed.map((ball) => ({
                 ...ball,
-                commentary: text.get(ball.seq) || ball.commentary,
+                commentary: text.get(ball.seq)?.commentary ?? ball.commentary,
+                commentarySource: text.get(ball.seq)?.commentarySource ?? ball.commentarySource,
               }));
               save();
             })

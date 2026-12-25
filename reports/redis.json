@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-25T10:42:37.558Z",
+  "timestamp": "2026-12-25T13:46:56.215Z",
   "passed": true,
   "provider": "Explicit local HTTP test double, no hosted provider verification claimed",
   "observations": [
@@ -7,7 +7,7 @@
     "Deliveries simulated through both nodes reach both sockets in order, and settled predictions produce identical standings.",
     "Approved chat fans out across nodes. A shared atomic limiter allows five total moderation attempts across both processes, including a blocked attempt.",
     "Repeating a published outbox envelope is deduplicated by subscribers.",
-    "A Redis stop/start retains 5 pending outbox events. Both clients reconnect and converge through durable replay without gaps or duplicates.",
+    "A Redis stop/start retains 3 pending outbox events. Both clients reconnect and converge through durable replay without gaps or duplicates.",
     "Stopping the elected app process transfers simulator and relay ownership to the surviving process."
   ],
   "sequenceErrors": []

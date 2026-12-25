@@ -1,10 +1,13 @@
 import { z } from "zod";
 import { pool } from "./db.js";
-import { balls, matchState, transaction } from "./store.js";
+import { matchState, transaction } from "./store.js";
 import { enqueueEvent } from "./events.js";
 import { HttpError } from "./errors.js";
 import type { Publish } from "./engine.js";
-import type { BallEvent } from "../shared/types.js";
+import {
+  commentaryFacts, commentaryPrompt, factualCommentary, validateCommentary,
+  type CommentaryBall, type CommentaryLine,
+} from "./commentary.js";
 
 import { hostedProvider, type Provider } from "./providers.js";
 export { hostedProvider, ProviderError } from "./providers.js";
@@ -35,25 +38,8 @@ function deterministicIntent(question: string): z.infer<typeof classification> {
     return { intent: "score", scope };
   return { intent: "unsupported", scope };
 }
-export function factualCommentary(ball: BallEvent, style = "plain") {
-  if (ball.wicket)
-    return `${ball.batter} is dismissed. ${ball.score.runs}/${ball.score.wickets}.`;
-  if (ball.extraType === "wide")
-    return "Wide. One extra, and the delivery will be bowled again.";
-  if (ball.extraType === "no-ball")
-    return `No-ball. ${ball.batterRuns} to ${ball.batter}, plus one extra.`;
-  if (!ball.batterRuns)
-    return style === "lively"
-      ? `${ball.batter} finds the fielder. A dot ball.`
-      : `No run for ${ball.batter}.`;
-  if (ball.batterRuns === 4)
-    return `${ball.batter} finds the boundary. Four runs.`;
-  if (ball.batterRuns === 6) return `${ball.batter} clears the rope. Six runs.`;
-  return `${ball.batter} adds ${ball.batterRuns} ${ball.batterRuns === 1 ? "run" : "runs"}.`;
-}
 export class AiService {
   fallbackCount = 0;
-  private commentaryStyles = new Map<string, string>();
   constructor(private provider: Provider = hostedProvider) {}
   async arrangeHighlights(facts: Record<string, string>) {
     try {
@@ -107,34 +93,24 @@ export class AiService {
       );
     }
   }
-  async commentary(ball: BallEvent) {
-    let style = "plain";
-    const cacheKey = JSON.stringify([
-      ball.batterRuns,
-      ball.extraType,
-      ball.wicket,
-    ]);
-    const cached = this.commentaryStyles.get(cacheKey);
-    if (cached) return factualCommentary(ball, cached);
+  commentaryFallback(batch: CommentaryBall[]): CommentaryLine[] {
+    this.fallbackCount += batch.length;
+    return batch.map((ball) => ({
+      seq: ball.seq, text: factualCommentary(ball), source: "fallback",
+    }));
+  }
+  async commentary(batch: CommentaryBall[]): Promise<CommentaryLine[]> {
+    if (!batch.length) return [];
     try {
-      const result = z.object({ style: z.enum(["plain", "lively"]) }).parse(
-        await this.provider(
-          'Choose a commentary style for this delivery. Return {"style":"plain"} or {"style":"lively"}.',
-          {
-            batter: ball.batter,
-            runs: ball.batterRuns,
-            extras: ball.extraRuns,
-            wicket: ball.wicket,
-          },
-          { task: "commentary" },
-        ),
+      const result = await this.provider(
+        commentaryPrompt, { deliveries: batch.map(commentaryFacts) }, { task: "commentary" },
       );
-      style = result.style;
-      this.commentaryStyles.set(cacheKey, style);
+      const lines = validateCommentary(batch, result);
+      this.fallbackCount += lines.filter((line) => line.source === "fallback").length;
+      return lines;
     } catch {
-      this.fallbackCount++;
+      return this.commentaryFallback(batch);
     }
-    return factualCommentary(ball, style);
   }
   async ask(id: string, question: string) {
     const state = await matchState(id);
@@ -204,40 +180,53 @@ export class AiService {
     return `${bound}, ${leaders.join(" and ")} ${leaders.length > 1 ? "are joint top scorers" : "is the top scorer"} with ${top} runs${leaders.length > 1 ? " each" : ""}.`;
   }
 }
-export function startCommentary(ai: AiService, publish: Publish) {
+export function startCommentary(
+  ai: AiService,
+  publish: Publish,
+  options = {
+    batchSize: z.coerce.number().int().min(1).max(12).parse(process.env.AI_COMMENTARY_BATCH_SIZE || 10),
+    maxWaitMs: z.coerce.number().int().min(0).max(30000).parse(process.env.AI_COMMENTARY_WAIT_MS || 21000),
+  },
+) {
   let stopped = false;
   let timer: NodeJS.Timeout;
   let running: Promise<void> = Promise.resolve();
   async function tick() {
     try {
-      const { rows } = await pool.query(
-        "SELECT match_id,seq FROM deliveries WHERE commentary IS NULL ORDER BY created_at LIMIT 2",
+      const { rows } = await pool.query<CommentaryBall & { match_id: string; age: number }>(
+        `SELECT match_id,seq,batter_id AS batter,batter_runs AS "batterRuns",
+          extra_runs AS "extraRuns",extra_type AS "extraType",wicket,snapshot AS score,
+          EXTRACT(EPOCH FROM now()-created_at)*1000 AS age
+         FROM deliveries
+         WHERE commentary IS NULL AND match_id=(
+           SELECT match_id FROM deliveries WHERE commentary IS NULL ORDER BY created_at,match_id,seq LIMIT 1
+         )
+         ORDER BY created_at,seq LIMIT $1`,
+        [options.batchSize],
       );
-      await Promise.all(
-        rows.map(async (row) => {
-          const ball = (await balls(row.match_id, row.seq - 1, row.seq))[0];
-          const text = await ai.commentary(ball);
-          const saved = await transaction(async (client) => {
-            await client.query(
-              "SELECT id FROM matches WHERE id=$1 FOR UPDATE",
-              [row.match_id],
-            );
+      if (rows.length && (rows.length === options.batchSize || rows[0].age >= options.maxWaitMs)) {
+        const matchId = rows[0].match_id;
+        // Drain old backlog without spending interactive quota on stale deliveries.
+        const stale = rows.filter((row) => row.age > 60000);
+        const fresh = rows.filter((row) => row.age <= 60000);
+        const completed = [...ai.commentaryFallback(stale), ...await ai.commentary(fresh)];
+        const events = await transaction(async (client) => {
+          await client.query("SELECT id FROM matches WHERE id=$1 FOR UPDATE", [matchId]);
+          const saved = [];
+          for (const { seq, text, source } of completed) {
             const result = await client.query(
-              "UPDATE deliveries SET commentary=$3 WHERE match_id=$1 AND seq=$2 AND commentary IS NULL RETURNING seq",
-              [row.match_id, row.seq, text],
+              "UPDATE deliveries SET commentary=$3,commentary_source=$4 WHERE match_id=$1 AND seq=$2 AND commentary IS NULL",
+              [matchId, seq, text, source],
             );
-            if (result.rowCount)
-              await enqueueEvent(client, row.match_id, {
-                type: "commentary",
-                seq: row.seq,
-                text,
-              });
-            return result;
-          });
-          if (saved.rowCount)
-            publish(row.match_id, { type: "commentary", seq: row.seq, text });
-        }),
-      );
+            if (!result.rowCount) continue;
+            const event = { type: "commentary" as const, seq, text, source };
+            await enqueueEvent(client, matchId, event);
+            saved.push(event);
+          }
+          return saved;
+        });
+        for (const event of events) publish(matchId, event);
+      }
     } catch (error) {
       console.error("Commentary worker failed", (error as Error).message);
     }

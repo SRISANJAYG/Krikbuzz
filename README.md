@@ -1,50 +1,10 @@
 # Krikbuzz Live
 
-A live cricket match centre with automatic two-innings exhibitions, delivery replay, over predictions, rankings, moderated chat, innings recaps, and questions grounded in stored match facts. The lavender interface pairs a deep-purple live score with a recap card, a match-details column, and an over-grouped delivery feed with a key-moments filter. Larger text, stronger contrast, locally bundled fonts, and responsive layouts support phone and desktop use.
-
-The app is running locally at http://localhost:3001 with Groq configured. Real-provider commentary, grounded Ask, and AI-moderated chat have passed end-to-end verification. Commentary and supported Ask questions retain factual fallbacks during outages or quota limits. Chat returns 503 when moderation cannot complete.
-
-## Reviewer guide
-
-- [Architecture, diagrams, data model and trade-offs](ARCHITECTURE.md)
-- [Required endpoints and feature-by-feature audit](REQUIREMENTS.md)
-- [AI usage log and development assistance disclosure](AI_USAGE.md)
-- [Deployment and availability through 31 January](DEPLOYMENT.md)
-- [Submission description and remaining release gates](SUBMISSION.md)
-- [Test evidence](reports/verification.md) and [environment example](.env.example)
-
-The GitHub repository selected by the owner is `https://github.com/SRISANJAYG/Krikbuzz`. Public hosting is not yet verified; `localhost` is a development preview and must not be submitted as the live link.
-
-## Feature status
-
-| Feature | Status |
-| --- | --- |
-| Auth, server-enforced fan/admin roles | Implemented and locally tested. |
-| Persistent live demo, scoring and replay | Implemented; simulator normally ticks every two seconds. |
-| WebSocket fan-out and reconnect | Implemented; 50-client same-host test passes. Public latency still needs measurement. |
-| Locked predictions, scoring and leaderboard | Implemented and locally tested, including races and duplicate prevention. |
-| Rate-limited, AI-moderated chat | Implemented; real provider approval and HTTP 422 blocking verified locally; outage returns 503. |
-| Commentary and grounded Ask | Implemented; asynchronous factual commentary with model-selected cached styles/fallback; stored-data Ask with refusals and scope. |
-| Mobile UI and accessibility basics | Implemented; real Chrome, keyboard, contrast and responsive checks pass. |
-| Redis across two instances and three-highlight recaps | Implemented and locally verified. Redis is optional for a single-instance release. |
-| PWA offline scorecard, voice Ask, wicket push | Not implemented; no bonus points claimed. |
-| Public reviewer release | Pending deployment and public verification. |
-
-## Test logins
-
-No shared test password is embedded in the repository. Guest reviewers can view live scores, the feed, recaps, leaderboard and Ask immediately.
-
-For predictions and chat, click **Sign in → New here? Create an account**, enter a name, any unique valid email such as `reviewer+your-name@example.com`, and your own password of at least eight characters. Email delivery/verification is not required by this demo. Signup signs you in as a fan. To check login, sign out and sign in with those same details. Use separate accounts in two incognito windows when comparing two fans. Accounts persist in PostgreSQL; sessions expire after twelve hours.
-
-Admin verification uses a separately provisioned account through `npm run db:provision-admin`, documented below. There is no public default admin password. Fan requests to `/api/matches/demo/simulate` return 403; unauthenticated requests return 401. Admin provisioning credentials stay in the hosting environment or ignored `.env`.
-
-## AI usage log
-
-This project was built with Codex assistance for implementation, debugging, tests and documentation. [AI_USAGE.md](AI_USAGE.md) records the development assistance, runtime provider tasks, inputs/outputs, safeguards, cached/fallback behavior and real-provider evidence. The project owner must review and understand the implementation before personally confirming the submission declaration.
+A mobile-first cricket match centre with a persistent exhibition between Coastal XI and Metro XI. Fans can follow scores and ball-by-ball commentary, reconnect to missed deliveries, predict overs, view standings, chat, and ask questions grounded in stored match data.
 
 ## Run locally
 
-Use Node.js 24 and PostgreSQL 17. On Windows PowerShell, use `npm.cmd` if execution policy blocks `npm.ps1`.
+Use Node.js 24 and Docker Compose for PostgreSQL 17. These commands work in Windows PowerShell. On other shells use `npm` in place of `npm.cmd`.
 
 ```powershell
 npm.cmd ci
@@ -54,91 +14,84 @@ npm.cmd run db:migrate
 npm.cmd run dev
 ```
 
-Open http://localhost:5173 for development. Vite proxies `/api` and `/ws` to Express on port 3001. The environment command creates a local `.env` with a random signing secret and preserves an existing file. Compose uses local PostgreSQL port 55432 because Windows blocked port 5432. Change `POSTGRES_PORT` and the port in `DATABASE_URL` together if needed.
+Open http://localhost:5173. Vite proxies the API and WebSocket to port 3001. The environment initializer copies [.env.example](.env.example) with a random signing secret and preserves any existing `.env`. The default local PostgreSQL port is 55432. If you change it, update `POSTGRES_PORT` and `DATABASE_URL` together. Migrations seed `demo` and can be rerun.
 
-For the production client served by Express, use the following commands.
+For a production-style local preview, stop the dev server, run `npm.cmd run build` and `npm.cmd start`, then open http://localhost:3001. Run one server per database unless the Redis profile is configured.
 
-```powershell
-npm.cmd run build
-npm.cmd start
-```
+## Test logins
 
-Open http://localhost:3001. The default mode runs one application server per database. With Redis configured, multiple instances share one elected simulator and outbox relay. Stop the current server before switching between development, production, and the container profile.
+Guests can view scores, feed, recaps, standings, and Ask. For predictions and chat, open **Sign in → New here? Create an account** and enter a name, a unique email such as `reviewer+your-name@example.com`, and a password of at least eight characters. Signup creates a fan session. Sign out and sign in again to test login. Sessions expire after 12 hours.
 
-Migrations are atomic and serialized by an advisory lock. Applied filenames are stored in `schema_migrations`. The seed is an exhibition between Coastal XI and Metro XI with fixed original rosters. Fixtures repeat, with sequences and innings IDs increasing across fixture boundaries.
+For admin testing, set `ADMIN_EMAIL`, `ADMIN_NAME`, and `ADMIN_PASSWORD` (12 characters minimum) in the local environment, then run `npm.cmd run db:provision-admin`. An unauthenticated simulation request returns 401. A signed-in fan receives 403.
 
-## Accounts and hosted AI
+## Feature status
 
-Create fan accounts on the match page. Signup creates a fan, passwords are hashed with Argon2id, and Bearer sessions expire after 12 hours. Admin requests read the current database role. To provision an admin, set `ADMIN_EMAIL`, `ADMIN_PASSWORD` of at least 12 characters, and `ADMIN_NAME` in `.env`, then run the following command. Repeating it updates that account's name, password, and role.
+| Requirement | Local status |
+| --- | --- |
+| M1–M2 Auth, roles, match, and scorecard | Verified. The simulator delivers about every two seconds and persists match history across fixtures. |
+| M3 WebSocket delivery and replay | Verified with 50 clients and reconnect recovery. Hosted performance remains pending. |
+| M4 Predictions and standings | Verified. Opening picks are available before their innings starts. The first delivery locks picks, and exact and adjacent picks earn 10 and 3 points respectively. |
+| M5–M6 Chat and AI | Real commentary, moderation, and grounded Ask verified. A later run with tighter limits hit the provider quota. See the [verification record](reports/verification.md). |
+| M7 Mobile and accessibility | Verified in Chrome across phone and desktop sizes, including keyboard controls and reduced motion. |
+| G1–G2 Redis and innings recaps | Verified across two local instances and in summary tests. Redis is optional for a single instance. |
 
-```powershell
-npm.cmd run db:provision-admin
-```
+## Architecture
 
-Choose the provider with `AI_PROVIDER`. The supported values are `groq`, `openai`, and `custom`. New environment files select Groq. Existing environments without `AI_PROVIDER` retain the OpenAI-compatible configuration used by earlier versions.
+React and Vite serve the interface. Express serves the production build, HTTP API, and WebSocket from one origin. PostgreSQL commits each delivery, its score, and prediction changes atomically. Reconnecting browsers replay from the last applied sequence. AI runs outside the scoring transaction. Optional Redis distributes committed events and shares quotas across instances. [Diagrams, data model, replay details, and trade-offs](ARCHITECTURE.md)
 
-| Provider | Server settings | Endpoint |
-| --- | --- | --- |
-| Groq | `AI_PROVIDER=groq`, `GROQ_API_KEY`, optional `GROQ_MODEL` | Fixed to `https://api.groq.com/openai/v1`. Default model is `openai/gpt-oss-20b`. |
-| OpenAI | `AI_PROVIDER=openai`, `AI_API_KEY`, `AI_MODEL` | Defaults to `https://api.openai.com/v1` and preserves legacy `AI_BASE_URL` configuration. |
-| Custom compatible service | `AI_PROVIDER=custom`, `AI_API_KEY`, `AI_MODEL`, `AI_BASE_URL` | An explicit HTTPS Chat Completions base URL. HTTP is supported for local test endpoints. |
+## API contract
 
-Create a Groq key in its console and put it directly in the ignored `.env` file. The adapter uses `GROQ_API_KEY` exclusively for Groq. OpenAI key and model settings can remain in the file while Groq is selected. Keys are read by server modules and are excluded from the frontend build and public capability responses. Restart the app after changing provider settings. [Groq quickstart](https://console.groq.com/docs/quickstart)
+Use `Authorization: Bearer <token>` for protected routes.
 
-```env
-AI_PROVIDER=groq
-GROQ_API_KEY=your-groq-key
-GROQ_MODEL=openai/gpt-oss-20b
-```
+| Route | Contract |
+| --- | --- |
+| `GET /api/health` | Returns `{"status":"ok"}`. |
+| `POST /api/auth/signup` | Accepts `{email,password,name}` and returns `{token,user}`. |
+| `POST /api/auth/login` | Accepts `{email,password}` and returns `{token,user}`. |
+| `GET /api/matches` | Lists matches, including `demo`, with the score and prediction targets. |
+| `GET /api/matches/:id/balls?since=<seq>` | Returns `{balls:[...]}` in sequence order after the cursor. |
+| `WebSocket /ws?matchId=<id>&since=<seq>` | Replays missed deliveries and streams live events. Each delivery has top-level `type:"ball"` and an increasing integer `seq`. |
+| `POST /api/matches/:id/predictions` | Authenticated. Accepts `{innings,over,bucket}` with bucket `0-5`, `6-10`, or `11+`. Closed or duplicate picks return 409. |
+| `GET /api/matches/:id/leaderboard` | Returns persisted points, ranks, and a version. |
+| `POST /api/matches/:id/chat` | Authenticated. Accepts `{text}`. Returns 422 for blocked content, 429 for a sixth attempt within ten seconds per account, and 503 when moderation fails. |
+| `POST /api/matches/:id/ask` | Accepts `{question}` and returns `{answer}`. |
+| `POST /api/matches/:id/simulate` | Admin only. Records one additional simulated delivery. |
 
-Groq currently publishes a free tier for this model, with organization-level request and token limits. Account limits can differ from the published table. The current model supports JSON responses and low reasoning effort, which the adapter uses for short validated outputs. Free-tier availability and quotas remain subject to the provider account. [Groq model](https://console.groq.com/docs/model/openai/gpt-oss-20b), [rate limits](https://console.groq.com/docs/rate-limits), [JSON outputs](https://console.groq.com/docs/structured-outputs)
+Supporting reads include saved picks, chat history, innings summaries, `/api/me`, `/api/capabilities`, and `/api/time` for latency calibration. The assessment specifies API endpoints and names no AI function-calling tools.
 
-The app uses conservative Groq attempt budgets of 8 requests per minute and 80 per rolling 24 hours. Background commentary and summary jobs are further limited to 1 attempt per minute and 20 per rolling 24 hours, reserving capacity for Ask and moderation. Repeated commentary outcomes reuse a validated model-selected style and fill names and figures from the current delivery. Other deliveries use factual templates when the background budget is unavailable. Configure these budgets with `AI_MAX_REQUESTS_PER_MINUTE`, `AI_MAX_REQUESTS_PER_DAY`, `AI_BACKGROUND_REQUESTS_PER_MINUTE`, and `AI_BACKGROUND_REQUESTS_PER_DAY`. Zero disables an app budget. The provider's organization and token limits still apply. Redis shares the app budgets when scaling is enabled. OpenAI and custom providers preserve unbounded app budgets by default.
+## AI usage log
 
-`AI_TIMEOUT_MS` overrides the deadline, with a supported range of 1000 to 30000 milliseconds. Groq defaults to 10000 milliseconds and OpenAI/custom to 3000. Provider concurrency is capped at four per process. Upstream `Retry-After` is honored for temporary 429 errors. Confirmed billing failures pause further provider requests until restart. An upstream failure or invalid response keeps chat unpublished and enables the factual commentary and Ask fallbacks.
+OpenAI Codex assisted with planning, implementation, debugging, tests, and documentation. This included auth, scoring, replay, the provider integration, Redis, and the match UI. The project owner supplied requirements, directed revisions, and configured provider access. The owner is responsible for reviewing the implementation and making a truthful authorship and understanding declaration.
 
-Commentary asks the model for a validated style choice and fills names and numbers from the committed delivery. A bounded background worker persists each result and recovers unfinished work after restart. Provider failures use a factual template. Ask captures a sequence bound, classifies an allowed intent, calculates facts at that bound, and renders server-owned wording. Supported questions have deterministic classification during outages.
+| Runtime task | Provider input and safeguards |
+| --- | --- |
+| Commentary | Sends isolated facts for each delivery. Validates one line per sequence and falls back to factual text on invalid output or unavailable quota. Stores each line's source. |
+| Ask | Sends the question for intent and scope classification. The server computes facts at a captured sequence and handles unsupported questions. |
+| Chat | Sends the submitted text for moderation. Only an approved message is stored or published. |
+| Recaps | Sends three server-computed highlights. The model can order them, and fixed ordering is available as a fallback. |
 
-The summary worker produces three highlights for each completed innings, covering score, leading batter or tied leaders, and highest-scoring over or tied overs. It labels unfinished overs and includes extras in over totals. Hosted AI can arrange the three factual highlights. Invalid or unavailable model responses use the deterministic ordering. Recaps are persisted, broadcast, recovered on reconnect, and available through `/api/matches/:id/summaries`. The recap selector shows the latest four innings.
+Use `AI_PROVIDER=groq` with `GROQ_API_KEY` and optional `GROQ_MODEL` (default `openai/gpt-oss-20b`). Use `AI_PROVIDER=openai` with `AI_API_KEY` and `AI_MODEL`, or `AI_PROVIDER=custom` with those variables and `AI_BASE_URL`. For custom endpoints, use HTTPS or a loopback HTTP endpoint for tests. Keep provider credentials in the server environment and restart after changes. Only submit public match questions and chat text you are comfortable sending to the configured provider.
 
-Run `npm.cmd run verify:ai` after supplying provider settings. It creates an isolated database, starts the normal API and WebSocket server with the real selected provider, and verifies commentary persistence and broadcast, approved and blocked chat, summary ordering, and all four grounded Ask intents. It then simulates a transport outage and checks factual fallbacks and fail-closed chat. The live checks bypass background throttling while retaining the general app budgets. Eight real Groq calls passed with zero live fallbacks. Results are written to `reports/hosted-ai.json`. The running preview was also checked separately, with evidence in `reports/live-runtime.json`.
+The app caps requests, estimated tokens, concurrency, and completion tokens. Its Groq defaults allow 10 total requests/minute and 90/day, with background caps of 4/minute and 65/day. Background work also leaves headroom for chat and Ask. Commentary collects up to 10 deliveries or 21 seconds per batch by default. See [.env.example](.env.example) for overrides. A zero total cap stops provider calls in that scope. A zero background cap leaves interactive requests enabled.
 
-Chat reserves a slot before moderation and allows five attempts per rolling ten seconds per account. Blocked content returns 422. Provider failures or invalid moderation return 503 and publish no message. The local runtime uses the hosted adapter. Integration checks inject a stub directly into the app instance.
+## Test and maintain
 
-## Verification
+| Command | Coverage and prerequisites |
+| --- | --- |
+| `npm.cmd test` | Unit checks for scoring, provider budgets, commentary validation, and clock calibration. |
+| `npm.cmd run test:db` | Migrations, demo seeding, and admin provisioning on an isolated database. |
+| `npm.cmd run test:integration` | Auth, scoring, predictions, replay, chat, AI failure handling, and summaries. The configured PostgreSQL account needs permission to create test databases. |
+| `npm.cmd run build` | TypeScript and the Vite production build. |
+| `npm.cmd run test:browser` | Chrome walkthrough against the running app. Set `TEST_URL` to test a different origin. |
+| `npm.cmd run test:ws -- --clients 50` | Live delivery order, latency, cadence, and replay against the running app. |
+| `npm.cmd run verify:ai` | Real provider calls and deliberate outage checks in an isolated database. Requires working credentials and quota. |
+| `npm.cmd run check:submission` | Required documents and a targeted credential scan of working files and reachable Git history. |
 
-```powershell
-npm.cmd test
-npm.cmd run test:db
-npm.cmd run test:integration
-npm.cmd run build
-npm.cmd run test:ws -- --clients 50
-npm.cmd run test:browser
-npm.cmd run check:submission
-```
+For the two-instance Redis check, run `docker compose -f compose.yaml -f compose.redis.yaml up -d --wait db redis`, then `npm.cmd run test:redis`. The test uses an isolated database and restarts the project Redis container. For native multi-instance work, use `REDIS_URL` and the same `REDIS_NAMESPACE` across instances. The default local Redis port is 56379. [Verification results and screenshots](reports/verification.md)
 
-Database checks create and remove isolated databases using the configured PostgreSQL account, which needs permission to create databases. Fifteen integration checks cover auth and roles, extras, strike changes, wickets, chase and fixture rollover, prediction races and awards, replay races, moderation and concurrent limits, pending commentary, grounded Ask, tied summary highlights, scorecard/legacy snapshots, and atomic outbox rollback.
+## Containers and deployment
 
-The WebSocket script uses the running simulator. It measures 12 deliveries for each of 50 clients and disconnects one client for three deliveries before replaying its missed range. Default local timing uses `process.hrtime.bigint()` on the same host. Remote HTTPS targets default to `bounded-wall`: ten uncached `/api/time` requests before and after the run bound the server/client clock offset without assuming symmetric network delay. The report includes conservative latency upper bounds, calibration and a 25ms drift allowance; inconsistent clocks make the measurement inconclusive. Replayed deliveries are checked for completeness and excluded from live latency. The script fails on ordering errors, gaps, duplicates, latency bounds of 1 second or more, or cadence above 3 seconds. Run `npm.cmd run test:ws -- --clients 50 --url https://your-real-hostname --output reports/ws-hosted.json` after deployment. Local results do not establish hosted performance.
-
-`npm.cmd run check:submission` verifies required documents, README sections, and a targeted secret scan across working files and reachable Git history. It emits no credential values. Add `-- --check-public --url https://your-real-hostname` to check the selected GitHub repository's visibility/creation time and guest-accessible public routes. See `reports/submission-audit.json`. This check does not certify future uptime, ownership declarations, or successful model calls merely from configuration.
-
-The browser script requires installed Google Chrome, which is available in this workspace. It opens two browser contexts, reloads one offline, checks convergence, signs up, makes a prediction and verifies its award, checks Ask against credited batter runs, tests the over grouping and key-moments filter, checks layouts at 320px, 390px, 768px, and desktop widths, verifies feed and recap text size and contrast, checks keyboard tabs, and saves screenshots. Set `TEST_URL` to change the browser target.
-
-Recorded evidence is in [reports/verification.md](reports/verification.md), with measured results in [reports/ws-local.json](reports/ws-local.json), [reports/browser.json](reports/browser.json), and [reports/container.json](reports/container.json). Desktop and mobile screenshots are saved alongside those reports.
-
-## Reviewer walkthrough
-
-1. Open the page in two browsers and watch the score, partnership, current bowling figures, and Ball Feed. Delivery sequences remain internal to replay and recovery.
-2. Sign up in one browser and open Predict. Pick a run bucket for an open target. It locks at the first delivery, including a wide or no-ball.
-3. Leave the second browser offline for several deliveries, reload it, then restore connectivity. Its saved score and cursor recover from PostgreSQL replay.
-4. After the predicted over completes, check the points in Your picks and Leaderboard. A correct bucket earns 10 points, an adjacent one earns 3, and the other earns 0. An innings ending mid-over voids that over's picks.
-5. Ask who the top scorer is. The answer states its innings or fixture and sequence bound, and counts batter runs separately from extras.
-6. With hosted AI configured, post a respectful chat message and verify that both browsers receive it. A moderation outage reports an unavailable state.
-
-## Production container and hosting
-
-The Docker image was built from a clean Linux install and smoke-tested with a fresh database and a server restart. It runs as the `node` user and includes the frontend, server, migrations, and admin script.
+The local Docker web profile serves port 3002. Stop the native server first, then run:
 
 ```powershell
 docker compose build app
@@ -146,47 +99,12 @@ docker compose --profile app run --rm app npm run db:migrate
 docker compose --profile app up -d --wait app
 ```
 
-The optional local container profile serves http://localhost:3002 and shares the Compose database. Its environment comes from `.env`. The native server must be stopped first to release simulator ownership. Use `docker compose --profile app stop app` to switch back to the native server.
+For the local Redis profile, add `-f compose.yaml -f compose.redis.yaml` after `docker compose` in those commands and build `app app2`. The two instances serve ports 3002 and 3003.
 
-For a hosted release, deploy the Docker image as one always-running web process with a persistent PostgreSQL service. Set `DATABASE_URL`, a random `JWT_SECRET` of at least 32 characters, `PORT`, and the provider settings as runtime secrets. Run `npm run db:migrate` as the release command before starting the web process. Provision the admin with the documented command through the hosting console.
+For public hosting, use an always-running Docker service and persistent PostgreSQL. Set `DATABASE_URL`, `JWT_SECRET` (32 characters minimum), `PORT`, and the provider credentials in the host environment. Run `npm run db:migrate` before `npm start`. Terminate TLS at the proxy, forward WebSocket upgrades for `/ws`, and set `TRUST_PROXY_HOPS` to the trusted proxy count. [render.yaml](render.yaml) provides a paid deployment template with a private database and a pre-deploy migration. Review the costs before provisioning.
 
-Route HTTP and WebSocket traffic to the same process. Terminate TLS at the platform proxy, forward WebSocket upgrades for `/ws`, and allow long-lived connections. The browser chooses WSS automatically for HTTPS. Set `TRUST_PROXY_HOPS` to the exact number of trusted forwarding proxies in that deployment so auth and Ask quotas use the client address. Its default is zero for direct local connections. The health route is `/api/health` and reports process health. Check `/api/matches` separately for database availability.
+Use the public checks in [SUBMISSION.md](SUBMISSION.md). For hosted socket timing run `npm.cmd run test:ws -- --clients 50 --url https://your-real-hostname --output reports/ws-hosted.json`. Remote runs use uncached clock samples and a drift allowance to report conservative latency bounds. Local runs use a shared monotonic clock. Run `npm.cmd run check:submission -- --check-public --url https://your-real-hostname` for public repository metadata and guest HTTP checks.
 
-No compatible hosting account is connected for this workspace, so a public reviewer URL, HTTPS/WSS smoke check, and hosted latency measurement remain open. Real Groq moderation, commentary, summary ordering, and Ask responses are verified locally. Free-tier quota availability and public-deployment performance remain unverified.
+## Known limitations
 
-## Redis scaling profile
-
-The additional Compose file runs Redis and two app instances at http://localhost:3002 and http://localhost:3003. Stop the native server first, then use the following commands.
-
-```powershell
-docker compose -f compose.yaml -f compose.redis.yaml --profile app build app app2
-docker compose -f compose.yaml -f compose.redis.yaml --profile app run --rm app npm run db:migrate
-docker compose -f compose.yaml -f compose.redis.yaml --profile app up -d --wait app app2
-```
-
-Both instances use shared PostgreSQL and Redis. A PostgreSQL advisory lock elects one simulator, commentary/summary worker owner, and ordered outbox relay. Followers retry leadership acquisition and take over when the owner exits. Committed delivery, commentary, chat, leaderboard, and summary changes enqueue their events in the same transaction. The relay publishes pending rows in ID order and marks them delivered afterward. Subscribers deduplicate repeated envelope IDs. Redis interruption leaves pending events in PostgreSQL and forces socket clients to recover their balls, chat history, standings, commentary, and recaps from durable state. Auth, Ask, and chat limits use atomic Redis rolling windows across instances, and quota-dependent writes return 503 while Redis is unavailable.
-
-For native processes, set `REDIS_URL=redis://127.0.0.1:56379` after starting the Compose Redis service. Use a unique `REDIS_NAMESPACE` for each deployment sharing that Redis service. Every instance serving a database must use the same Redis settings and namespace. The default namespace is `krikbuzz`.
-
-```powershell
-docker compose -f compose.yaml -f compose.redis.yaml up -d --wait redis
-npm.cmd run test:redis
-```
-
-The Redis check creates a temporary database and starts two real app processes with an explicitly local HTTP provider test double. It verifies cross-node scores, standings, chat, shared limits, duplicate outbox delivery, Redis stop/start recovery, and leader failover. It stops and restarts only the project's `krikbuzz-redis-1` container. Set `REDIS_TEST_URL` and `REDIS_TEST_CONTAINER` to test another dedicated Redis service. See `reports/redis.json` and `reports/redis-containers.json` for the verified native-process and production-container runs.
-
-To return to the default local server, stop the scaling containers with `docker compose -f compose.yaml -f compose.redis.yaml --profile app stop app app2`, leave `REDIS_URL` empty, and run `npm.cmd start`.
-
-## Design and capacity
-
-The scorecard includes batter fours, sixes, strike rate, partnership runs and legal balls, the last wicket, and current bowling figures. The exhibition assigns the final five players in the fielding roster to a fixed one-over rotation. Existing history uses that same inferred rotation; those older deliveries did not record a bowler. Figures come from the delivery ledger at the snapshot's sequence, so replay never uses later wickets or runs. Wides and no-balls count against the bowler, byes do not, and only completed scoreless overs count as maidens. This is simulated match data.
-
-The interface identifies recaps from previous fixtures, uses one connection-status pill with a reduced-motion-safe pulse, and marks the selected navigation link. Fours, sixes, and wickets share teal, gold, and rose colors across the score strip and feed, with text labels retained. Contrast checks cover muted labels, scorecard headers, hero labels, and delivery chips. Browser checks include 320px, 390px, 768px, 820px, 1024px, 1280px, and 1440px layouts.
-
-PostgreSQL owns delivery order, scoring, prediction locks, and one-time results. Each delivery commits its score snapshot and prediction changes in one transaction. A serialized application queue keeps post-commit publication in the same order. API reads use consistent snapshots, and leaderboard points and watermark come from one database statement.
-
-Sockets subscribe before replay reads, buffer arrivals, replay in bounded batches, and deduplicate against the replay cutoff. Heartbeats and bounded queues disconnect stalled clients. A shared database watermark every five seconds lets clients discover a committed delivery whose publication was interrupted, including the last delivery before a pause. Client state saves the score, feed tail, and contiguous sequence together. Chat merges persisted message IDs and commentary merges by delivery sequence.
-
-At 100,000 fans, connection memory, TLS/proxy limits, and outbound fan-out would need capacity measurements. Reconnect bursts would also amplify replay reads. The required REST replay route returns complete history, so its response size grows over time. Production scaling would need an archival strategy or additional paginated reads while retaining that contract. Provider concurrency is bounded to four calls per process, with at most two commentary and two summary jobs in flight on the worker owner. Auth and Ask quotas are per IP and chat quotas are per account. Those quotas are shared through Redis in the scaling profile.
-
-Innings summaries and the Redis/outbox profile are implemented and verified. Offline scorecards, voice, and push remain later bonus features in the shared plan.
+The match is simulated. Full-history replay grows with the delivery ledger, and fan-out at 100,000 connections remains untested. Offline scorecard, voice Ask, and wicket push are deferred. Provider quotas control sustained AI availability. At the normal cadence, continuous commentary can need about 4,320 batch requests per day, plus recaps. Commentary and supported Ask use factual fallback during outages or quota limits. Chat requires working moderation. Public HTTPS/WSS and hosted performance still need verification.

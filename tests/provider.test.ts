@@ -67,7 +67,7 @@ test("Groq configuration selects its own key, endpoint, and current model", () =
   assert.equal(config.apiKey, "groq-test-key");
   assert.equal(config.baseUrl, "https://api.groq.com/openai/v1");
   assert.equal(config.model, "openai/gpt-oss-20b");
-  assert.equal(config.requestsPerMinute, 8);
+  assert.equal(config.requestsPerMinute, 10);
   assert.equal(
     providerConfig({
       AI_PROVIDER: "groq",
@@ -132,6 +132,8 @@ test("background budgets reserve interactive capacity and preserve the concurren
     GROQ_API_KEY: "groq-test-key",
     AI_MAX_REQUESTS_PER_MINUTE: "100",
     AI_MAX_REQUESTS_PER_DAY: "100",
+    AI_BACKGROUND_REQUESTS_PER_MINUTE: "1",
+    AI_MAX_CONCURRENCY: "4",
   });
   let calls = 0;
   const provider = createHostedProvider(() => config, {
@@ -204,4 +206,29 @@ test("upstream rate-limit Retry-After is respected and then recovers", async () 
   now = 2001;
   assert.deepEqual(await provider("JSON", {}), { allow: true });
   assert.equal(calls, 2);
+});
+
+test("default Groq budget admits a short five-message burst after background token pressure", async () => {
+  const config = providerConfig({ AI_PROVIDER: "groq", GROQ_API_KEY: "groq-test-key" });
+  let calls = 0;
+  const provider = createHostedProvider(() => config, {
+    fetch: async () => {
+      calls++;
+      return new Response(JSON.stringify({ choices: [{ message: { content: '{"allow":true}' } }] }));
+    },
+  });
+  const commentary = ["a", "b", "c"].map((line) =>
+    provider("Generate commentary", { delivery: line.repeat(1500) }, { task: "commentary" }));
+  await Promise.allSettled(commentary);
+  assert.equal(calls, 2, "only two background calls can be in flight");
+  await provider("Generate commentary", { delivery: "x".repeat(1500) }, { task: "commentary" });
+  await assert.rejects(
+    provider("Generate commentary", { delivery: "y".repeat(1500) }, { task: "commentary" }),
+    /background_budget_reached/,
+  );
+  const approvals = await Promise.all(Array.from({ length: 5 }, () =>
+    provider("Moderate a cricket chat message and return a boolean decision.", { text: "Great batting!" }, { task: "moderation" }),
+  ));
+  assert.equal(approvals.length, 5);
+  assert.equal(calls, 8);
 });

@@ -1,0 +1,13 @@
+{
+  "status": "quota-limited",
+  "provider": "Groq openai/gpt-oss-20b",
+  "checkDate": "2026-12-25",
+  "completionCaps": { "commentary": 768, "moderation": 256, "askAndSummary": 512 },
+  "observations": [
+    "The first run with the final caps passed real generation and persistence for a batch of ten separate commentary lines, approved and blocked chat, and real summary ordering.",
+    "The provider then returned 429 rate_limit_exceeded during Ask. All four grounded answers matched expected data using fallback, but the run correctly failed its zero-live-fallback assertion.",
+    "A subsequent isolated run at 13:50:50 UTC received the same upstream 429 on the commentary batch. All ten deliveries received fallback lines. Additional hosted verification is deferred until provider quota is available."
+  ],
+  "lastFullProviderPass": "hosted-ai.json",
+  "unverified": ["A single uninterrupted real-provider run of all checks with the final budget settings.", "Continued access under the provider's rolling quota."]
+}

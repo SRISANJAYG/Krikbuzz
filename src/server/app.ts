@@ -77,8 +77,9 @@ export function createApp(ai = new AiService()) {
     const user = await authenticate(request);
     await matchState(request.params.id);
     const { rows } = await pool.query(
-      `SELECT p.id,p.innings,p.over_number AS over,p.bucket,t.status,r.points
+      `SELECT p.id,p.innings,p.over_number AS over,p.bucket,t.status,r.points,i.fixture,i.batting_team AS "battingTeam"
     FROM predictions p JOIN prediction_targets t USING (match_id,innings,over_number)
+    JOIN innings i ON i.match_id=p.match_id AND i.id=p.innings
     LEFT JOIN prediction_results r ON r.prediction_id=p.id WHERE p.match_id=$1 AND p.user_id=$2 ORDER BY p.innings DESC,p.over_number DESC LIMIT 50`,
       [request.params.id, user.id],
     );

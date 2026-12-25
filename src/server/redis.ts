@@ -94,6 +94,55 @@ export async function reserveSharedSlot(
     );
   }
 }
+const aiBudgetScript = `
+local time = redis.call('TIME')
+local now = time[1]*1000 + math.floor(time[2]/1000)
+local limits = cjson.decode(ARGV[1])
+local tokens = tonumber(ARGV[2])
+local background = ARGV[3] == '1'
+redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', now-86400000)
+local entries = redis.call('ZRANGE', KEYS[1], 0, -1, 'WITHSCORES')
+local requestsDay, requestsMinute, tokensDay, tokensMinute = 0, 0, 0, 0
+local bgDay, bgMinute, bgTokensDay, bgTokensMinute = 0, 0, 0, 0
+for i=1,#entries,2 do
+  local weight, bg = string.match(entries[i], '^(%d+):(%d):')
+  weight = tonumber(weight)
+  requestsDay = requestsDay+1
+  tokensDay = tokensDay+weight
+  local recent = tonumber(entries[i+1]) > now-60000
+  if recent then
+    requestsMinute = requestsMinute+1
+    tokensMinute = tokensMinute+weight
+  end
+  if bg == '1' then
+    bgDay = bgDay+1
+    bgTokensDay = bgTokensDay+weight
+    if recent then
+      bgMinute = bgMinute+1
+      bgTokensMinute = bgTokensMinute+weight
+    end
+  end
+end
+if requestsDay >= limits.requestsPerDay or requestsMinute >= limits.requestsPerMinute
+  or tokensDay+tokens > limits.tokensPerDay or tokensMinute+tokens > limits.tokensPerMinute then return 0 end
+if background and (bgDay >= limits.backgroundPerDay or bgMinute >= limits.backgroundPerMinute
+  or bgTokensDay+tokens > limits.backgroundTokensPerDay or bgTokensMinute+tokens > limits.backgroundTokensPerMinute) then return 0 end
+redis.call('ZADD', KEYS[1], now, ARGV[2]..':'..ARGV[3]..':'..ARGV[4])
+redis.call('PEXPIRE', KEYS[1], 86400000)
+return 1`;
+
+export async function reserveSharedAiBudget(
+  key: string, limits: import("./ai-budget.js").BudgetLimits, tokens: number, background: boolean,
+) {
+  if (!commands?.isReady)
+    throw new HttpError(503, "RATE_LIMIT_UNAVAILABLE", "The shared service is recovering. Please try again shortly.");
+  const result = await commands.eval(aiBudgetScript, {
+    keys: [`${namespace()}:ai-budget:${key}`],
+    arguments: [JSON.stringify(limits), String(tokens), background ? "1" : "0", randomUUID()],
+  });
+  return result === 1;
+}
+
 export function startRelay() {
   let stopped = false;
   let timer: NodeJS.Timeout;

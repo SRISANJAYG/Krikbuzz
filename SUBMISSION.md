@@ -2,11 +2,11 @@
 
 ## Form values
 
-GitHub repository: https://github.com/SRISANJAYG/Krikbuzz
+GitHub repository [SRISANJAYG/Krikbuzz](https://github.com/SRISANJAYG/Krikbuzz)
 
-Live solution URL: **Pending public deployment and verification. Do not submit localhost.**
+The live solution URL is pending public deployment and verification.
 
-What you built, in three lines (under 600 characters):
+Three-line project description (under 600 characters)
 
 ```text
 Krikbuzz Live is a mobile-first cricket match centre with live scores, replay, predictions, rankings and AI-moderated chat.
@@ -16,17 +16,16 @@ Next I would measure large-scale fan-out and add an offline scorecard, wicket no
 
 ## Final checklist
 
-- [x] GitHub repository is public, created after the required unlock time, and contains the audited release on `main`.
-- [x] `npm run check:submission` passes the local documentation and secret-history checks, including in GitHub CI.
-- [x] Required endpoints match [REQUIREMENTS.md](REQUIREMENTS.md); no named AI tools were specified in the original brief.
-- [ ] Public HTTPS/WSS URL works in an incognito browser without this laptop.
-- [ ] Deployed signup/login, fan/admin enforcement, replay, predictions, leaderboard, chat moderation, commentary, Ask and recaps pass.
-- [ ] Fifty clients receive every live ball within one second, measured on the public release with a documented timing method; reconnect replay passes.
+- [x] GitHub repository was confirmed public and created on 25 December 2026 at 12:10 UTC, after the 21 December unlock.
+- [x] The [API contract](README.md#api-contract) matches the required endpoints. The brief specifies no named AI tools.
+- [ ] Publish the final reviewed code and confirm the public branch has README, ARCHITECTURE.md, .env.example, the AI usage log in README, and verification evidence. Run `npm run check:submission` before publishing.
+- [ ] Public HTTPS/WSS URL works in incognito without a hosting login. The simulator keeps ticking at least once every three seconds.
+- [ ] Deployed signup/login, fan/admin enforcement, replay, predictions, leaderboard, chat moderation, commentary, Ask, and recaps pass. Verify database persistence after an app restart.
+- [ ] The hosted 50-client check verifies delivery within one second and ordered reconnect replay. Record its timing method and results.
 - [ ] Persistent hosting/database and provider access remain available through 31 January 2027.
 - [ ] The owner has revoked the older exposed provider key.
-- [x] README, ARCHITECTURE.md, AI_USAGE.md, .env.example and verification reports are in the public repository.
 - [ ] The owner reviewed the implementation and can explain replay, grounding and 100,000-fan limits, and can truthfully confirm the submission declaration.
 
-Only check items backed by actual evidence. The application and local tests are complete; public-release gates are not yet complete. See [DEPLOYMENT.md](DEPLOYMENT.md) for the final sequence and [AI_USAGE.md](AI_USAGE.md) for the assistance disclosure.
+Confirm the final links in the assessment form before submitting. The supplied form listed 27 December 2026 at 23:59 IST and locks links after submission. See the [deployment instructions](README.md#containers-and-deployment) and [AI usage log](README.md#ai-usage-log).
 
-The first published release commit passed [GitHub CI](https://github.com/SRISANJAYG/Krikbuzz/actions/runs/51784360889), including Linux install, unit tests, database checks, API/WebSocket integration tests, production build and the submission audit. This verifies the repository package; it is not public application hosting.
+The first published release passed Linux install, unit tests, database checks, API/WebSocket integration tests, production build, and the submission audit. [GitHub CI for the earlier release](https://github.com/SRISANJAYG/Krikbuzz/actions/runs/51784360889)

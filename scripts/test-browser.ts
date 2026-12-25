@@ -220,6 +220,10 @@ try {
     .click();
   await desktop.getByRole("dialog").waitFor({ state: "hidden" });
   await desktop.getByRole("tab", { name: "Predict", exact: true }).click();
+  const expectedFixture = (await snapshot(desktop)).score.fixture + 1;
+  await desktop.locator(".target h3").filter({
+    hasText: new RegExp(`Match ${expectedFixture} · 1st innings · .+ · Over 1`),
+  }).waitFor();
   await desktop.waitForFunction(() =>
     [...document.querySelectorAll<HTMLButtonElement>(".bucket")].some(
       (button) => !button.disabled,
@@ -262,9 +266,9 @@ try {
     if (!completed) await new Promise((resolve) => setTimeout(resolve, 500));
   }
   assert(completed, "The prediction did not settle before the deadline");
-  await desktop.getByRole("tab", { name: "Ball Feed", exact: true }).click();
+  await ready(desktop);
   await desktop.getByRole("tab", { name: "Predict", exact: true }).click();
-  await desktop.locator(".pick-history").waitFor();
+  await desktop.locator(".pick-history").getByText("6-10", { exact: true }).waitFor();
   const picks = await desktop.evaluate(async () => {
     const session = JSON.parse(sessionStorage.getItem("krikbuzz:session")!);
     return fetch("/api/matches/demo/predictions", {
@@ -293,7 +297,7 @@ try {
     pick.status === "void" ? 0 : total >= 6 && total <= 10 ? 10 : 3;
   assert.equal(pick.points, expected);
   observations.push(
-    `Real signup and prediction submit succeed. ${targetName} ends ${pick.status} with ${total} runs and ${pick.points} verified points.`,
+    `Upcoming opening over shows match, innings and team. Signup and pick submission succeed. ${targetName} ends ${pick.status} with ${total} runs and ${pick.points} verified points after reload.`,
   );
   await desktop.getByRole("tab", { name: "Ask", exact: true }).click();
   await desktop.getByRole("button", { name: "Who is the top scorer?" }).click();
@@ -316,7 +320,41 @@ try {
   observations.push(
     "Ask top scorer agrees with credited batter runs at its stated sequence and innings.",
   );
+  await desktop.route("**/api/matches/demo/chat", (route) => route.fulfill({
+    status: 503,
+    json: { error: { message: "Chat moderation is temporarily unavailable. Please try again later." } },
+  }));
+  await desktop.getByRole("tab", { name: "Chat", exact: true }).click();
+  const message = desktop.getByLabel("Your message");
+  await message.fill("Keeping my draft");
+  await message.press("Enter");
+  await desktop.getByRole("alert").filter({ hasText: "Please try again later" }).waitFor();
+  assert.equal(await message.inputValue(), "Keeping my draft");
+  await desktop.unroute("**/api/matches/demo/chat");
+  await desktop.route("**/api/matches/demo/ask", (route) => route.fulfill({
+    status: 429,
+    json: { error: { message: "Too many requests. Please wait and try again." } },
+  }));
+  await desktop.getByRole("tab", { name: "Ask", exact: true }).click();
+  await desktop.getByRole("button", { name: "Who is the top scorer?" }).click();
+  await desktop.getByRole("alert").filter({ hasText: "Please wait and try again" }).waitFor();
+  await desktop.unroute("**/api/matches/demo/ask");
+  observations.push("Browser checks inject chat 503 and Ask 429 responses, verify the retry guidance, and confirm keyboard submission preserves the chat draft.");
   await desktop.getByRole("tab", { name: "Ball Feed", exact: true }).click();
+  const pending = await desktop.waitForFunction(() =>
+    JSON.parse(localStorage.getItem("krikbuzz:demo:v1")!).feed.findLast(
+      (ball: BallEvent) => !ball.commentary,
+    )?.seq, undefined, { timeout: 12000 },
+  );
+  const pendingSeq = await pending.jsonValue();
+  const updated = await desktop.waitForFunction((seq) =>
+    JSON.parse(localStorage.getItem("krikbuzz:demo:v1")!).feed.find(
+      (ball: BallEvent) => ball.seq === seq && ball.commentary && ball.commentarySource,
+    ), pendingSeq, { timeout: 45000 },
+  );
+  const comment = (await updated.jsonValue()) as BallEvent;
+  await desktop.locator(".delivery-copy p").getByText(comment.commentary!, { exact: true }).first().waitFor();
+  observations.push("A pending ball receives late commentary in the live feed and preserves its source after merging.");
   await desktop.screenshot({
     path: "reports/desktop.png",
     fullPage: true,

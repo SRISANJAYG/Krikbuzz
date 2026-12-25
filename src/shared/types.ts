@@ -3,6 +3,9 @@ export interface Target {
   innings: number;
   over: number;
   status: "open" | "locked" | "settled" | "void";
+  // Optional so older saved score snapshots remain readable.
+  fixture?: number;
+  battingTeam?: number;
 }
 export interface Batter {
   name: string;
@@ -50,9 +53,11 @@ export interface BallEvent {
   wicket: boolean;
   score: Match;
   commentary: string | null;
+  commentarySource?: CommentarySource | null;
   broadcastAt?: number;
   broadcastMonotonicNs?: string;
 }
+export type CommentarySource = "provider" | "fallback" | "legacy";
 export interface User {
   id: string;
   email: string;
@@ -98,7 +103,7 @@ export type SocketEvent =
   | Leaderboard
   | ChatMessage
   | InningsSummary
-  | { type: "commentary"; seq: number; text: string }
+  | { type: "commentary"; seq: number; text: string; source?: CommentarySource }
   | { type: "history"; messages: ChatMessage[] }
   | { type: "watermark"; seq: number }
   | { type: "error"; message: string };
