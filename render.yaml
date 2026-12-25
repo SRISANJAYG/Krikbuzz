@@ -10,7 +10,7 @@ services:
     numInstances: 1
     autoDeployTrigger: "off"
     healthCheckPath: /api/health
-    dockerCommand: sh -c "npm run db:migrate && npm start"
+    dockerCommand: npm run start:production
     envVars:
       - key: PORT
         value: "10000"
