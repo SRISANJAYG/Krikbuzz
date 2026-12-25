@@ -2,6 +2,8 @@
 
 A mobile-first cricket match centre with a persistent exhibition between Coastal XI and Metro XI. Fans can follow scores and ball-by-ball commentary, reconnect to missed deliveries, predict overs, view standings, chat, and ask questions grounded in stored match data.
 
+[Open the live demo](https://krikbuzz-live-sglv.onrender.com). Free hosting can take about a minute to wake after inactivity; AI features depend on available provider quota.
+
 ## Run locally
 
 Use Node.js 24 and Docker Compose for PostgreSQL 17. These commands work in Windows PowerShell. On other shells use `npm` in place of `npm.cmd`.
@@ -26,12 +28,12 @@ For admin testing, set `ADMIN_EMAIL`, `ADMIN_NAME`, and `ADMIN_PASSWORD` (12 cha
 
 ## Feature status
 
-| Requirement | Local status |
+| Requirement | Verification status |
 | --- | --- |
 | M1–M2 Auth, roles, match, and scorecard | Verified. The simulator delivers about every two seconds and persists match history across fixtures. |
-| M3 WebSocket delivery and replay | Verified with 50 clients and reconnect recovery. Hosted performance remains pending. |
+| M3 WebSocket delivery and replay | Hosted 50-client check passed: maximum conservative latency bound 228 ms, maximum ball interval 2.085 s, ordered reconnect with no gaps or duplicates. [Hosted evidence](reports/ws-hosted.json). |
 | M4 Predictions and standings | Verified. Opening picks are available before their innings starts. The first delivery locks picks, and exact and adjacent picks earn 10 and 3 points respectively. |
-| M5–M6 Chat and AI | Real commentary, moderation, and grounded Ask verified. A later run with tighter limits hit the provider quota. See the [verification record](reports/verification.md). |
+| M5–M6 Chat and AI | Hosted real commentary, safe-chat approval, abuse blocking (422), and grounded Ask verified. Free quota exhaustion was also observed; chat fails closed and factual fallbacks remain available. See the [verification record](reports/verification.md). |
 | M7 Mobile and accessibility | Verified in Chrome across phone and desktop sizes, including keyboard controls and reduced motion. |
 | G1–G2 Redis and innings recaps | Verified across two local instances and in summary tests. Redis is optional for a single instance. |
 
@@ -109,7 +111,7 @@ The hosted Blueprint selects Groq's `openai/gpt-oss-120b`, which had available f
 
 `DEPLOYMENT_STANDBY=true` handles Render's temporary container overlap: the replacement passes the hosting health check, returns retryable 503 responses for application APIs, and retries the simulator lock until the old container drains. WebSockets reconnect and replay persisted deliveries after ownership transfers. A rollout can therefore briefly interrupt the live view. This mode is for a single service's deployment handover; use Redis for multiple active instances.
 
-Render's free service can sleep after 15 minutes without traffic. Supabase Free has a 500 MB database limit and pauses inactive projects after a week. Ledger growth and provider quotas also limit continuous operation. This setup needs public verification and ongoing capacity review to meet the submission's availability requirement. [Render limits](https://render.com/docs/free) · [Supabase limits](https://supabase.com/pricing)
+Render's free service can sleep after 15 minutes without traffic. Supabase Free has a 500 MB database limit and pauses inactive projects after a week. Ledger growth and provider quotas also limit continuous operation. Public smoke checks passed, but this free setup does not guarantee the brief's always-live behavior or availability through 31 January 2027. [Render limits](https://render.com/docs/free) · [Supabase limits](https://supabase.com/pricing)
 
 Use the public checks in [SUBMISSION.md](SUBMISSION.md). For hosted socket timing run `npm.cmd run test:ws -- --clients 50 --url https://your-real-hostname --output reports/ws-hosted.json`. Remote runs use uncached clock samples and a drift allowance to report conservative latency bounds. Local runs use a shared monotonic clock. Run `npm.cmd run check:submission -- --check-public --url https://your-real-hostname` for public repository metadata and guest HTTP checks.
 

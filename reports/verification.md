@@ -1,6 +1,22 @@
-# Local verification
+# Verification
 
-The local application review ran on Windows with Node.js 24, PostgreSQL 17, and Chrome. Public deployment, HTTPS/WSS, and remote fan-out checks remain pending. [Submission checklist](../SUBMISSION.md)
+The application was verified locally and on [the free public deployment](https://krikbuzz-live-sglv.onrender.com). [Submission checklist](../SUBMISSION.md)
+
+## Hosted verification — 25 December 2026
+
+Runtime commit `ed09742301de4ddd7b04ea0364b5cec2f1f27f26` runs on Render Free with Supabase PostgreSQL and Groq `openai/gpt-oss-120b`. Secrets remain server-side. Supabase certificate and hostname verification are enabled using its bundled public root CA.
+
+- [Hosted smoke checks](hosted-smoke.json): guest health/score/replay, signup/login, fan role enforcement, real safe-chat approval (201), abusive-chat rejection (422), grounded Ask checked against its cited stored delivery, provider commentary, prediction acceptance and duplicate rejection, exact settlement, leaderboard, and persistence across redeployment passed.
+- [50-client hosted test](ws-hosted.json): 12 deliveries each, 597 live samples; conservative latency bounds p50 214 ms, p95/p99 225 ms, maximum 228 ms. Maximum simulator interval 2.085 s. Ordered reconnect catch-up 909 ms, zero gaps/duplicates/reorders. Remote clock calibration and drift assumptions are in the raw report.
+- Chrome displayed the public live feed, recaps, and a grounded guest Ask answer. At 390×844, document width was 375 px with no horizontal overflow. These were normal Chrome and unauthenticated HTTP checks; a literal incognito-window walkthrough is not recorded.
+- [Local deployment handover check](handover-local.json): two processes shared an isolated database; the replacement served health while returning retryable application 503s, then acquired leadership and continued ordered persisted delivery after the first stopped. Render subsequently completed this handover with the old database history retained.
+- Build, 16 unit tests and 17 integration tests passed after the deployment changes. The first hosted run had a 3.022 s cadence gap; subtracting database work from the scheduler delay fixed the measured regression. The targeted public repository/history audit passed. [Audit](submission-audit.json)
+
+Limits: GPT-OSS 20B returned an actual daily-quota 429 before the deployment switched to available GPT-OSS 120B capacity. Finite free quotas still limit all hosted AI; chat returns 503 when moderation is unavailable. Render idle sleep prevents an always-live guarantee. Availability/capacity through 31 January, positive hosted admin simulation, actual incognito testing, old-key revocation and exposed database-password rotation remain unverified or owner actions. Optional Redis scaling was verified locally, not deployed.
+
+## Local verification
+
+The local application review ran on Windows with Node.js 24, PostgreSQL 17, and Chrome.
 
 | Check | Result and evidence |
 | --- | --- |

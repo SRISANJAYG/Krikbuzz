@@ -1,0 +1,149 @@
+{
+  "timestamp": "2026-12-25T17:43:04.432Z",
+  "url": "https://krikbuzz-live-sglv.onrender.com",
+  "observations": [
+    {
+      "check": "health",
+      "passed": true,
+      "details": {
+        "status": "ok"
+      }
+    },
+    {
+      "check": "demo scoreboard",
+      "passed": true,
+      "details": {
+        "seq": 18,
+        "runs": 31,
+        "legalBalls": 18
+      }
+    },
+    {
+      "check": "HTTP replay",
+      "passed": true,
+      "details": {
+        "count": 5
+      }
+    },
+    {
+      "check": "signup fan role",
+      "passed": true,
+      "details": {
+        "status": 201,
+        "role": "fan"
+      }
+    },
+    {
+      "check": "login",
+      "passed": true,
+      "details": {
+        "status": 200
+      }
+    },
+    {
+      "check": "fan cannot simulate",
+      "passed": true,
+      "details": {
+        "status": 403
+      }
+    },
+    {
+      "check": "grounded Ask",
+      "passed": true,
+      "details": {
+        "answer": "As of ball #213, in innings 9, Coastal XI are 12/0 after 1.3 overs.",
+        "verifiedAgainstStoredSeq": 213
+      }
+    },
+    {
+      "check": "unsupported Ask refusal",
+      "passed": true,
+      "details": {
+        "answer": "I can answer questions about this match’s score, run rate, top scorer, and recent deliveries."
+      }
+    },
+    {
+      "check": "real AI chat moderation allows safe message",
+      "passed": true,
+      "details": {
+        "status": 201
+      }
+    },
+    {
+      "check": "real AI chat moderation blocks abuse",
+      "passed": true,
+      "details": {
+        "status": 422,
+        "error": {
+          "code": "CHAT_BLOCKED",
+          "message": "That message was blocked. Please keep the conversation respectful."
+        }
+      }
+    },
+    {
+      "check": "leaderboard",
+      "passed": true,
+      "details": {
+        "status": 200,
+        "entryCount": 0
+      }
+    },
+    {
+      "check": "persistence across Render redeployment",
+      "passed": true,
+      "details": {
+        "originalSeq18Retained": true,
+        "latestSeq": 213
+      }
+    },
+    {
+      "check": "persisted real provider commentary",
+      "passed": true,
+      "details": {
+        "providerCommentaryCount": 37
+      }
+    },
+    {
+      "check": "hosted prediction accepted",
+      "passed": true,
+      "details": {
+        "status": 201,
+        "innings": 9,
+        "over": 3
+      }
+    },
+    {
+      "check": "duplicate prediction rejected",
+      "passed": true,
+      "details": {
+        "status": 409
+      }
+    },
+    {
+      "check": "hosted prediction settlement and leaderboard",
+      "passed": true,
+      "details": {
+        "innings": 9,
+        "over": 3,
+        "overRuns": 9,
+        "pickedBucket": "6-10",
+        "expectedPoints": 10,
+        "actualPoints": 10
+      }
+    },
+    {
+      "check": "hosted mobile and guest browser view",
+      "passed": true,
+      "details": {
+        "browser": "Chrome",
+        "viewport": "390x844",
+        "documentWidth": 375,
+        "horizontalOverflow": false,
+        "guestAskDisplayed": true
+      }
+    }
+  ],
+  "passed": true,
+  "deployedCommit": "ed09742301de4ddd7b04ea0364b5cec2f1f27f26",
+  "model": "openai/gpt-oss-120b"
+}

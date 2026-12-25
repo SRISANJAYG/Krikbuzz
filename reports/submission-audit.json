@@ -1,15 +1,33 @@
 {
-  "timestamp": "2026-12-25T16:50:39.244Z",
+  "timestamp": "2026-12-25T17:45:19.714Z",
   "localPassed": true,
   "local": {
     "missing": [],
     "missingReadmeSections": [],
-    "workingFilesScanned": 71,
-    "historicalBlobsScanned": 165,
+    "workingFilesScanned": 75,
+    "historicalBlobsScanned": 216,
     "secretFindings": [],
     "firstLocalCommit": "2026-12-25T14:05:47+05:30"
   },
-  "publicChecks": {},
+  "publicChecks": {
+    "repository": {
+      "url": "https://github.com/SRISANJAYG/Krikbuzz",
+      "public": true,
+      "createdAt": "2026-12-25T12:10:22Z",
+      "createdAfterUnlock": true,
+      "defaultBranch": "main"
+    },
+    "live": {
+      "url": "https://krikbuzz-live-sglv.onrender.com",
+      "guestPage": true,
+      "health": true,
+      "demo": true,
+      "capabilities": {
+        "hostedAi": true
+      },
+      "note": "Configured AI capability is not proof of a successful hosted model call. Browser, moderation, persistence and 50-client checks are separate."
+    }
+  },
   "unverified": [
     "Checks not performed against a live URL remain pending.",
     "Hosted 50-client latency, browser walkthrough, provider quota, restart persistence and moderation need deployed evidence.",
