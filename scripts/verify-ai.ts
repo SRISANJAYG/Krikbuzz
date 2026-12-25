@@ -1,7 +1,7 @@
 import "dotenv/config";
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
-import { AiService, hostedProvider } from "../src/server/ai.js";
+import { AiService, hostedProvider, ProviderError } from "../src/server/ai.js";
 import { balls, matchState } from "../src/server/store.js";
 import { pool } from "../src/server/db.js";
 import { HttpError } from "../src/server/errors.js";
@@ -96,6 +96,13 @@ if (!process.env.AI_API_KEY || !process.env.AI_MODEL) {
     );
     console.log(checks.join("\n"));
   } catch (error) {
+    const cause = error instanceof Error ? error.cause : undefined;
+    const provider =
+      error instanceof ProviderError
+        ? error
+        : cause instanceof ProviderError
+          ? cause
+          : null;
     await writeFile(
       "reports/hosted-ai.json",
       JSON.stringify(
@@ -104,12 +111,16 @@ if (!process.env.AI_API_KEY || !process.env.AI_MODEL) {
           status: "failed",
           checks,
           reason: (error as Error).message,
+          provider: provider
+            ? { status: provider.status, code: provider.code }
+            : undefined,
         },
         null,
         2,
       ) + "\n",
     );
-    throw error;
+    console.error(provider?.message || (error as Error).message);
+    process.exitCode = 1;
   } finally {
     await pool.end();
   }

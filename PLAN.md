@@ -9,16 +9,16 @@ Build and verify a live cricket match centre for the hiring assessment. The app 
 | 1 | Bootstrap and PostgreSQL | Complete | Build, health, repeated migrations, demo seed, and isolated admin provisioning checks pass. |
 | 2 | Auth, scoring, and predictions | Complete | Scripted extras, wickets, chase, rollover, roles, prediction locking, awards, and container restart checks pass. |
 | 3 | WebSocket replay and recovery | Complete | Forced commits before cutoff and during replay pass. Two browsers converge after an offline reload. |
-| 4 | Commentary, moderation, and Ask | Implemented, live provider check blocked | Injected provider success, block, malformed output, outage, and stall checks pass. Local commentary and Ask fallbacks work. AI credentials are absent. |
+| 4 | Commentary, moderation, and Ask | Implemented, provider balance blocks verification | Credentials are configured. Live provider returned HTTP 429 with credit_balance_exhausted. Factual fallbacks, injected-provider checks, safe diagnostics, and billing-error cooldown pass. |
 | 5 | Match page | Complete | Signup, predictions and awards, Ask, keyboard tabs, desktop and mobile rendering pass in real Chrome. |
 | 6 | Release checks and reviewer handoff | Local checks complete, hosting blocked | Build, isolated database, contract, container restart, browser, and 50-client checks pass. Hosted URL and HTTPS/WSS verification need an authorized hosting connection. |
 | 7 | Innings summaries | Complete | Three persisted highlights cover score, tied leading batters, and tied highest-scoring overs. Incomplete overs and provider fallback are tested. Recap selector recovers recent innings. |
 | 8 | Redis scaling | Complete | Two app processes and two production containers verified. Outbox replay, subscriber deduplication, shared chat quotas, Redis interruption, and leader failover pass. |
-| 9 | Purple/lavender redesign | Complete | New score-and-recap overview, left match-details column, locally bundled fonts, responsive fan views, and stronger text contrast. |
+| 9 | Purple/lavender redesign | Complete | Larger score and reading text, stronger contrast, matchup heading and navigation, over-grouped feed with key-moment filter, responsive recap selector, and reduced-motion-aware interactions. Browser checks include 320px through desktop layouts. |
 
 Update the tracker in this file as work progresses. Record any blocker, the next action, and links to verification evidence in the handoff section. Mark a phase complete when its exit condition has been verified.
 
-The updated app is running at http://localhost:3001. See [README.md](README.md) for setup and hosting instructions and [reports/verification.md](reports/verification.md) for evidence. PostgreSQL 17 uses local port 55432. Redis 7 uses local port 56379. The optional scaling profile serves two app instances on ports 3002 and 3003. Hosted provider verification remains blocked by absent AI_API_KEY and AI_MODEL. The verification command records the blocker in reports/hosted-ai.json. A public reviewer demo also requires a connected compatible hosting account. Later offline, voice, and push bonuses remain deferred.
+The updated app is running at http://localhost:3001. See [README.md](README.md) for setup and hosting instructions and [reports/verification.md](reports/verification.md) for evidence. PostgreSQL 17 uses local port 55432. Redis 7 uses local port 56379. The optional scaling profile serves two app instances on ports 3002 and 3003. AI credentials and model are configured, and the live provider returned HTTP 429 with credit_balance_exhausted. See reports/hosted-ai.json. A public reviewer demo also requires a connected compatible hosting account. Later offline, voice, and push bonuses remain deferred.
 
 ## 1. Bootstrap and PostgreSQL
 
@@ -91,10 +91,10 @@ Verify the documented flow from a clean checkout or equivalent isolated setup. R
 
 | Item | Current record |
 | --- | --- |
-| Latest verified build and test commands | Build, three unit checks, isolated database checks, fourteen integration checks, browser walkthrough, and 50-client test pass. The Redis check verifies two real processes and interruption recovery. The production Compose scaling profile also passes. See reports/redis.json and reports/redis-containers.json. |
+| Latest verified build and test commands | Build, four unit checks, isolated database checks, fourteen integration checks, browser walkthrough, and the recorded 50-client test pass. The quota regression test verifies safe diagnostics and suspension of repeat billing-failure calls. Redis and production scaling evidence is in reports/redis.json and reports/redis-containers.json. |
 | Local preview and 50-client measurements | http://localhost:3001. The recorded 50-client range contains 12 deliveries per client and 597 live samples. p50 1.3108 ms, p95 2.9101 ms, p99 3.1134 ms, max 3.4693 ms. Zero gaps, duplicates, or reorders. Reconnect catch-up 23 ms. Shared monotonic timing on one Windows host. See reports/ws-local.json. |
-| Hosted provider checks and reviewer URL | Blocked by absent provider credentials and a connected compatible hosting account. Chat reports moderation unavailable. Commentary and supported Ask questions use factual fallbacks. |
-| Next action | Supply provider settings and an authorized hosting connection to perform live provider, public HTTPS/WSS, and hosted latency checks. |
+| Hosted provider checks and reviewer URL | Provider credentials are present. Live verification is blocked by exhausted API credit balance. Chat reports moderation unavailable. Commentary and supported Ask questions use factual fallbacks. Public hosting remains unconfigured. |
+| Next action | Resolve the provider's credit balance, rerun npm run verify:ai, and restart the app. Public deployment needs an authorized hosting connection. |
 
 Use the shared plan during implementation and verification in one builder thread. The planned builder model is 6.2 Sol Extra High. Once the application is runnable, the planned focused review uses 6.1 Medium and starts with the README and recorded evidence. Rerun relevant checks for small fixes. For larger findings, record the failing behavior, reproduction steps, and affected files. Close the handoff with verified passes, failures, open checks, material decisions, and links to evidence.
 

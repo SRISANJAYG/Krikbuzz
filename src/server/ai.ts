@@ -10,10 +10,21 @@ export type Provider = (
   instruction: string,
   input: unknown,
 ) => Promise<unknown>;
+export class ProviderError extends Error {
+  constructor(
+    public status: number,
+    public code: string,
+  ) {
+    super(`Hosted provider returned HTTP ${status} (${code}).`);
+  }
+}
 let activeRequests = 0;
+let retryProviderAt = 0;
+let lastQuotaError: ProviderError | null = null;
 export const hostedProvider: Provider = async (instruction, input) => {
   if (!process.env.AI_API_KEY || !process.env.AI_MODEL)
     throw new Error("Hosted AI is not configured");
+  if (lastQuotaError && Date.now() < retryProviderAt) throw lastQuotaError;
   if (activeRequests >= 4) throw new Error("AI capacity reached");
   activeRequests++;
   try {
@@ -39,8 +50,35 @@ export const hostedProvider: Provider = async (instruction, input) => {
         }),
       },
     );
-    if (!response.ok)
-      throw new Error(`Hosted provider status ${response.status}`);
+    if (!response.ok) {
+      const failure = (await response.json().catch(() => null)) as {
+        error?: { code?: unknown };
+      } | null;
+      const code = z
+        .string()
+        .max(80)
+        .regex(/^[a-zA-Z0-9_]+$/)
+        .safeParse(failure?.error?.code);
+      const error = new ProviderError(
+        response.status,
+        code.success ? code.data : "provider_error",
+      );
+      if (response.status === 429) {
+        lastQuotaError = error;
+        retryProviderAt =
+          code.success &&
+          [
+            "credit_balance_exhausted",
+            "insufficient_quota",
+            "organization_spend_limit_exceeded",
+            "project_spend_limit_exceeded",
+            "api_key_spend_limit_exceeded",
+          ].includes(code.data)
+            ? Number.POSITIVE_INFINITY
+            : Date.now() + 60000;
+      }
+      throw error;
+    }
     const value = (await response.json()) as {
       choices?: { message?: { content?: string } }[];
     };
@@ -140,6 +178,7 @@ export class AiService {
         503,
         "MODERATION_UNAVAILABLE",
         "Chat moderation is temporarily unavailable. Please try again later.",
+        error,
       );
     }
   }

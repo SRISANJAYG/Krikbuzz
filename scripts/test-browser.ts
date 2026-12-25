@@ -49,20 +49,87 @@ try {
   observations.push(
     "Desktop at 1440×1100 and mobile at 390×844 load live data without horizontal page overflow.",
   );
-  await desktop.getByRole('combobox', { name: 'Choose innings recap' }).waitFor();
-  const recapSelector = desktop.getByRole('combobox', { name: 'Choose innings recap' });
-  const options = await recapSelector.locator('option').all();
+  await desktop
+    .getByRole("combobox", { name: "Choose innings recap" })
+    .waitFor();
+  const recapSelector = desktop.getByRole("combobox", {
+    name: "Choose innings recap",
+  });
+  const options = await recapSelector.locator("option").all();
   if (options.length > 1) {
-    const value = await options[1].getAttribute('value');
+    const value = await options[1].getAttribute("value");
     await recapSelector.selectOption(value!);
-    const response = await desktop.request.get(`${base}/api/matches/demo/summaries`);
+    const response = await desktop.request.get(
+      `${base}/api/matches/demo/summaries`,
+    );
     const payload = await response.json();
-    const summary = payload.summaries.find((item: { innings: number }) => item.innings === Number(value));
+    const summary = payload.summaries.find(
+      (item: { innings: number }) => item.innings === Number(value),
+    );
     assert(summary);
-    assert.deepEqual(await desktop.locator('.highlights li p').allTextContents(), summary.highlights);
-    await recapSelector.selectOption((await options[0].getAttribute('value'))!);
+    assert.deepEqual(
+      await desktop.locator(".highlights li p").allTextContents(),
+      summary.highlights,
+    );
+    await recapSelector.selectOption((await options[0].getAttribute("value"))!);
   }
-  observations.push('Persisted innings recaps display three stored highlights, and the selector switches between completed innings.');
+  observations.push(
+    "Persisted innings recaps display three stored highlights, and the selector switches between completed innings.",
+  );
+  await desktop
+    .getByRole("button", { name: "Key moments", exact: true })
+    .click();
+  const moments = await desktop
+    .locator(".delivery-list .delivery-mark")
+    .allTextContents();
+  assert(
+    moments.every((mark) =>
+      ["W", "Wd", "Nb", "4", "5", "6"].includes(mark.trim()),
+    ),
+  );
+  await desktop
+    .getByRole("button", { name: "All deliveries", exact: true })
+    .click();
+  await desktop.locator(".over-heading").first().waitFor();
+  for (const width of [320, 390, 768]) {
+    await mobile.setViewportSize({ width, height: 844 });
+    assert(
+      await mobile.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+      `Page overflows at ${width}px`,
+    );
+  }
+  await mobile.setViewportSize({ width: 390, height: 844 });
+  const textChecks = await mobile.evaluate(() => {
+    return [".delivery-copy p", ".highlights p"].map((selector) => {
+      const style = getComputedStyle(document.querySelector(selector)!);
+      const channels = style.color
+        .match(/[\d.]+/g)!
+        .slice(0, 3)
+        .map(Number)
+        .map((value) => {
+          const channel = value / 255;
+          return channel <= 0.04045
+            ? channel / 12.92
+            : ((channel + 0.055) / 1.055) ** 2.4;
+        });
+      const luminance =
+        0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+      return {
+        selector,
+        size: parseFloat(style.fontSize),
+        contrast: 1.05 / (luminance + 0.05),
+      };
+    });
+  });
+  assert(
+    textChecks.every((check) => check.size >= 13 && check.contrast >= 4.5),
+    JSON.stringify(textChecks),
+  );
+  observations.push(
+    "Over grouping and key-moment filters work. Layouts fit 320px, 390px, 768px, and desktop widths. Feed and recap text are at least 13px with contrast above 4.5:1 on white.",
+  );
   const before = await snapshot(mobile);
   await mobileContext.setOffline(true);
   await mobile.reload().catch(() => {});
@@ -198,9 +265,17 @@ try {
     "Ask top scorer agrees with credited batter runs at its stated sequence and innings.",
   );
   await desktop.getByRole("tab", { name: "Ball Feed", exact: true }).click();
-  await desktop.screenshot({ path: "reports/desktop.png", fullPage: true });
+  await desktop.screenshot({
+    path: "reports/desktop.png",
+    fullPage: true,
+    animations: "disabled",
+  });
   await mobile.getByRole("tab", { name: "Ask", exact: true }).click();
-  await mobile.screenshot({ path: "reports/mobile.png", fullPage: true });
+  await mobile.screenshot({
+    path: "reports/mobile.png",
+    fullPage: true,
+    animations: "disabled",
+  });
   const feedTab = desktop.getByRole("tab", { name: "Ball Feed", exact: true });
   await feedTab.focus();
   await desktop.keyboard.press("ArrowRight");

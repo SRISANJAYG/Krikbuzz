@@ -1,6 +1,6 @@
 # Krikbuzz Live
 
-A live cricket match centre with automatic two-innings exhibitions, delivery replay, over predictions, rankings, moderated chat, innings recaps, and questions grounded in stored match facts. The lavender interface pairs a deep-purple live score with a recap card, a match-details column, and the fan views. Fonts are bundled locally, and the layout adapts to phones and desktops.
+A live cricket match centre with automatic two-innings exhibitions, delivery replay, over predictions, rankings, moderated chat, innings recaps, and questions grounded in stored match facts. The lavender interface pairs a deep-purple live score with a recap card, a match-details column, and an over-grouped delivery feed with a key-moments filter. Larger text, stronger contrast, locally bundled fonts, and responsive layouts support phone and desktop use.
 
 The app is running locally at http://localhost:3001. Hosted commentary and moderation require provider settings. Commentary and supported Ask questions have factual fallbacks. Chat returns 503 until moderation is available.
 
@@ -43,7 +43,7 @@ Commentary asks the model for a validated style choice and fills names and numbe
 
 The summary worker produces three highlights for each completed innings, covering score, leading batter or tied leaders, and highest-scoring over or tied overs. It labels unfinished overs and includes extras in over totals. Hosted AI can arrange the three factual highlights. Invalid or unavailable model responses use the deterministic ordering. Recaps are persisted, broadcast, recovered on reconnect, and available through `/api/matches/:id/summaries`. The recap selector shows the latest four innings.
 
-Run `npm.cmd run verify:ai` after supplying provider settings. It checks respectful and blocked chat, commentary style validation, summary ordering, and a grounded Ask answer through the configured endpoint. Results are written to `reports/hosted-ai.json`. The current recorded status is blocked because credentials are absent.
+Run `npm.cmd run verify:ai` after supplying provider settings. It checks respectful and blocked chat, commentary style validation, summary ordering, and a grounded Ask answer through the configured endpoint. Results are written to `reports/hosted-ai.json`. The key and model are now configured. The live provider returned HTTP 429 with `credit_balance_exhausted`, so hosted verification remains blocked by the account balance. Resolve the balance in the provider's billing settings, rerun verification, and restart the app. Confirmed billing errors pause automatic provider requests until restart. Temporary rate-limit responses use a one-minute cooldown. Local commentary and supported Ask questions retain factual fallbacks during that pause.
 
 Chat reserves a slot before moderation and allows five attempts per rolling ten seconds per account. Blocked content returns 422. Provider failures or invalid moderation return 503 and publish no message. The local runtime uses the hosted adapter. Integration checks inject a stub directly into the app instance.
 
@@ -62,7 +62,7 @@ Database checks create and remove isolated databases using the configured Postgr
 
 The WebSocket script uses the running simulator. It measures 12 deliveries for each of 50 clients and disconnects one client for three deliveries before replaying its missed range. Live timing uses `process.hrtime.bigint()` at server broadcast and client receipt on the same host. Replayed deliveries are checked for completeness and excluded from live latency. The script fails on ordering errors, gaps, duplicates, latency of 1 second or more, or cadence above 3 seconds. This timing mode requires the same host. A remote deployment needs a measured clock offset and uncertainty or a separate conservative bound before claiming hosted latency.
 
-The browser script requires installed Google Chrome, which is available in this workspace. It opens two browser contexts, reloads one offline, checks convergence, signs up, makes a prediction and verifies its award, checks Ask against credited batter runs, checks mobile overflow and keyboard tabs, and saves screenshots. Set `TEST_URL` to change the browser target.
+The browser script requires installed Google Chrome, which is available in this workspace. It opens two browser contexts, reloads one offline, checks convergence, signs up, makes a prediction and verifies its award, checks Ask against credited batter runs, tests the over grouping and key-moments filter, checks layouts at 320px, 390px, 768px, and desktop widths, verifies feed and recap text size and contrast, checks keyboard tabs, and saves screenshots. Set `TEST_URL` to change the browser target.
 
 Recorded evidence is in [reports/verification.md](reports/verification.md), with measured results in [reports/ws-local.json](reports/ws-local.json), [reports/browser.json](reports/browser.json), and [reports/container.json](reports/container.json). Desktop and mobile screenshots are saved alongside those reports.
 
@@ -91,7 +91,7 @@ For a hosted release, deploy the Docker image as one always-running web process 
 
 Route HTTP and WebSocket traffic to the same process. Terminate TLS at the platform proxy, forward WebSocket upgrades for `/ws`, and allow long-lived connections. The browser chooses WSS automatically for HTTPS. Set `TRUST_PROXY_HOPS` to the exact number of trusted forwarding proxies in that deployment so auth and Ask quotas use the client address. Its default is zero for direct local connections. The health route is `/api/health` and reports process health. Check `/api/matches` separately for database availability.
 
-No compatible hosting account is connected for this workspace, so a public reviewer URL, HTTPS/WSS smoke check, and hosted latency measurement remain open. Provider credentials are also absent, so real hosted moderation and model calls remain unverified.
+No compatible hosting account is connected for this workspace, so a public reviewer URL, HTTPS/WSS smoke check, and hosted latency measurement remain open. The configured provider was contacted and rejected the request because its credit balance is exhausted. Successful hosted moderation and model responses remain unverified.
 
 ## Redis scaling profile
 

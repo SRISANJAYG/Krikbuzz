@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import type { Match, User, Pick, Bucket, BallEvent } from "../shared/types";
+import type { Match, User, Pick, Bucket } from "../shared/types";
 import { api, ApiError, useMatch } from "./useMatch";
 import { MatchInsights } from "./MatchInsights";
+import { BallFeed, deliveryMark } from "./BallFeed";
 import "@fontsource/dm-sans/latin-400.css";
 import "@fontsource/dm-sans/latin-500.css";
 import "@fontsource/dm-sans/latin-600.css";
@@ -14,14 +15,6 @@ import "./style.css";
 const tabs = ["Ball Feed", "Predict", "Leaderboard", "Chat", "Ask"] as const;
 const buckets: Bucket[] = ["0-5", "6-10", "11+"];
 const overs = (balls: number) => `${Math.floor(balls / 6)}.${balls % 6}`;
-const mark = (ball: BallEvent) =>
-  ball.wicket
-    ? "W"
-    : ball.extraType === "wide"
-      ? "Wd"
-      : ball.extraType === "no-ball"
-        ? "Nb"
-        : String(ball.batterRuns);
 interface Session {
   token: string;
   user: User;
@@ -347,8 +340,11 @@ function App() {
         <a className="brand" href="/" aria-label="Krikbuzz Live home">
           krikbuzz<span>LIVE</span>
         </a>
+        <nav className="header-nav" aria-label="Main navigation">
+          <a href="#live-score">Live match</a>
+          <a href="#match-views">Fan zone</a>
+        </nav>
         <div className="header-right">
-          <span className="tagline">A front-row seat. Every ball.</span>
           {session ? (
             <>
               <span className="user-name">{session.user.name}</span>
@@ -376,7 +372,17 @@ function App() {
         <div className="page-heading">
           <div>
             <p className="eyebrow">THE EVENING EXHIBITION</p>
-            <h1>A little closer to the game.</h1>
+            <h1>
+              {score ? (
+                <>
+                  <span className="match-team">{score.teams[0]}</span>
+                  <span className="match-versus"> vs </span>
+                  <span className="match-team">{score.teams[1]}</span>
+                </>
+              ) : (
+                "Match centre"
+              )}
+            </h1>
           </div>
           <span
             className={`connection ${connection === "Live" ? "connected" : ""}`}
@@ -396,7 +402,11 @@ function App() {
         )}
         <div className="match-overview">
           {score ? (
-            <section className="scoreboard" aria-label="Live score">
+            <section
+              id="live-score"
+              className="scoreboard"
+              aria-label="Live score"
+            >
               <div className="score-top">
                 <span className="live-label">
                   <i />
@@ -464,7 +474,7 @@ function App() {
                         key={ball.seq}
                         className={`ball-chip ${ball.wicket ? "wicket" : ball.batterRuns >= 4 ? "boundary" : ""}`}
                       >
-                        {mark(ball)}
+                        {deliveryMark(ball)}
                       </span>
                     ))}
                 </span>
@@ -478,7 +488,7 @@ function App() {
           <MatchInsights score={score} feed={feed} summaries={summaries} />
         </div>
         <div className="content-grid">
-          <section className="main-panel">
+          <section id="match-views" className="main-panel">
             <nav className="tabs" role="tablist" aria-label="Match views">
               {tabs.map((name, index) => (
                 <button
@@ -521,65 +531,7 @@ function App() {
               tabIndex={0}
             >
               {tab === "Ball Feed" && (
-                <>
-                  <div className="feed-heading">
-                    <h2>From the middle</h2>
-                    <span className="small muted">
-                      Applied #{score?.lastSeq ?? 0}
-                    </span>
-                  </div>
-                  {!feed.length && (
-                    <p className="empty">The first delivery is on its way.</p>
-                  )}
-                  <ol className="feed">
-                    {[...feed]
-                      .reverse()
-                      .slice(0, 40)
-                      .map((ball) => (
-                        <li key={ball.seq}>
-                          <div className="delivery-meta">
-                            <strong>{overs(ball.score.legalBalls)}</strong>
-                            <span>#{ball.seq}</span>
-                          </div>
-                          <span
-                            className={`delivery-mark ${ball.wicket ? "wicket" : ball.batterRuns >= 4 ? "boundary" : ""}`}
-                          >
-                            {mark(ball)}
-                          </span>
-                          <div className="delivery-copy">
-                            <div className="row">
-                              <strong>
-                                {ball.wicket
-                                  ? "Wicket!"
-                                  : ball.extraType === "wide"
-                                    ? "Wide"
-                                    : ball.extraType === "no-ball"
-                                      ? "No-ball"
-                                      : ball.batterRuns === 4
-                                        ? "Four!"
-                                        : ball.batterRuns === 6
-                                          ? "Six!"
-                                          : ball.batterRuns
-                                            ? `${ball.batterRuns} run${ball.batterRuns === 1 ? "" : "s"}`
-                                            : "Dot ball"}
-                                <span className="feed-batter">
-                                  {" "}
-                                  · {ball.batter}
-                                </span>
-                              </strong>
-                              <span className="small muted">
-                                Inn {ball.innings}
-                              </span>
-                            </div>
-                            <p>
-                              {ball.commentary ||
-                                `${ball.score.teams[ball.score.battingTeam]} ${ball.score.runs}/${ball.score.wickets}.`}
-                            </p>
-                          </div>
-                        </li>
-                      ))}
-                  </ol>
-                </>
+                <BallFeed feed={feed} sequence={score?.lastSeq ?? 0} />
               )}
               {tab === "Predict" && score && (
                 <Predictions

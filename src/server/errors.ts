@@ -3,7 +3,8 @@ export class HttpError extends Error {
     public status: number,
     public code: string,
     message: string,
+    cause?: unknown,
   ) {
-    super(message);
+    super(message, { cause });
   }
 }
