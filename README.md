@@ -4,6 +4,44 @@ A live cricket match centre with automatic two-innings exhibitions, delivery rep
 
 The app is running locally at http://localhost:3001 with Groq configured. Real-provider commentary, grounded Ask, and AI-moderated chat have passed end-to-end verification. Commentary and supported Ask questions retain factual fallbacks during outages or quota limits. Chat returns 503 when moderation cannot complete.
 
+## Reviewer guide
+
+- [Architecture, diagrams, data model and trade-offs](ARCHITECTURE.md)
+- [Required endpoints and feature-by-feature audit](REQUIREMENTS.md)
+- [AI usage log and development assistance disclosure](AI_USAGE.md)
+- [Deployment and availability through 31 January](DEPLOYMENT.md)
+- [Submission description and remaining release gates](SUBMISSION.md)
+- [Test evidence](reports/verification.md) and [environment example](.env.example)
+
+The GitHub repository selected by the owner is `https://github.com/SRISANJAYG/Krikbuzz`. Public hosting is not yet verified; `localhost` is a development preview and must not be submitted as the live link.
+
+## Feature status
+
+| Feature | Status |
+| --- | --- |
+| Auth, server-enforced fan/admin roles | Implemented and locally tested. |
+| Persistent live demo, scoring and replay | Implemented; simulator normally ticks every two seconds. |
+| WebSocket fan-out and reconnect | Implemented; 50-client same-host test passes. Public latency still needs measurement. |
+| Locked predictions, scoring and leaderboard | Implemented and locally tested, including races and duplicate prevention. |
+| Rate-limited, AI-moderated chat | Implemented; real provider approval and HTTP 422 blocking verified locally; outage returns 503. |
+| Commentary and grounded Ask | Implemented; asynchronous factual commentary with model-selected cached styles/fallback; stored-data Ask with refusals and scope. |
+| Mobile UI and accessibility basics | Implemented; real Chrome, keyboard, contrast and responsive checks pass. |
+| Redis across two instances and three-highlight recaps | Implemented and locally verified. Redis is optional for a single-instance release. |
+| PWA offline scorecard, voice Ask, wicket push | Not implemented; no bonus points claimed. |
+| Public reviewer release | Pending deployment and public verification. |
+
+## Test logins
+
+No shared test password is embedded in the repository. Guest reviewers can view live scores, the feed, recaps, leaderboard and Ask immediately.
+
+For predictions and chat, click **Sign in → New here? Create an account**, enter a name, any unique valid email such as `reviewer+your-name@example.com`, and your own password of at least eight characters. Email delivery/verification is not required by this demo. Signup signs you in as a fan. To check login, sign out and sign in with those same details. Use separate accounts in two incognito windows when comparing two fans. Accounts persist in PostgreSQL; sessions expire after twelve hours.
+
+Admin verification uses a separately provisioned account through `npm run db:provision-admin`, documented below. There is no public default admin password. Fan requests to `/api/matches/demo/simulate` return 403; unauthenticated requests return 401. Admin provisioning credentials stay in the hosting environment or ignored `.env`.
+
+## AI usage log
+
+This project was built with Codex assistance for implementation, debugging, tests and documentation. [AI_USAGE.md](AI_USAGE.md) records the development assistance, runtime provider tasks, inputs/outputs, safeguards, cached/fallback behavior and real-provider evidence. The project owner must review and understand the implementation before personally confirming the submission declaration.
+
 ## Run locally
 
 Use Node.js 24 and PostgreSQL 17. On Windows PowerShell, use `npm.cmd` if execution policy blocks `npm.ps1`.
@@ -76,11 +114,14 @@ npm.cmd run test:integration
 npm.cmd run build
 npm.cmd run test:ws -- --clients 50
 npm.cmd run test:browser
+npm.cmd run check:submission
 ```
 
-Database checks create and remove isolated databases using the configured PostgreSQL account, which needs permission to create databases. Fourteen integration checks cover auth and roles, extras, strike changes, wickets, chase and fixture rollover, prediction races and awards, replay races, moderation and concurrent limits, pending commentary, grounded Ask, tied summary highlights, and atomic outbox rollback.
+Database checks create and remove isolated databases using the configured PostgreSQL account, which needs permission to create databases. Fifteen integration checks cover auth and roles, extras, strike changes, wickets, chase and fixture rollover, prediction races and awards, replay races, moderation and concurrent limits, pending commentary, grounded Ask, tied summary highlights, scorecard/legacy snapshots, and atomic outbox rollback.
 
-The WebSocket script uses the running simulator. It measures 12 deliveries for each of 50 clients and disconnects one client for three deliveries before replaying its missed range. Live timing uses `process.hrtime.bigint()` at server broadcast and client receipt on the same host. Replayed deliveries are checked for completeness and excluded from live latency. The script fails on ordering errors, gaps, duplicates, latency of 1 second or more, or cadence above 3 seconds. This timing mode requires the same host. A remote deployment needs a measured clock offset and uncertainty or a separate conservative bound before claiming hosted latency.
+The WebSocket script uses the running simulator. It measures 12 deliveries for each of 50 clients and disconnects one client for three deliveries before replaying its missed range. Default local timing uses `process.hrtime.bigint()` on the same host. Remote HTTPS targets default to `bounded-wall`: ten uncached `/api/time` requests before and after the run bound the server/client clock offset without assuming symmetric network delay. The report includes conservative latency upper bounds, calibration and a 25ms drift allowance; inconsistent clocks make the measurement inconclusive. Replayed deliveries are checked for completeness and excluded from live latency. The script fails on ordering errors, gaps, duplicates, latency bounds of 1 second or more, or cadence above 3 seconds. Run `npm.cmd run test:ws -- --clients 50 --url https://your-real-hostname --output reports/ws-hosted.json` after deployment. Local results do not establish hosted performance.
+
+`npm.cmd run check:submission` verifies required documents, README sections, and a targeted secret scan across working files and reachable Git history. It emits no credential values. Add `-- --check-public --url https://your-real-hostname` to check the selected GitHub repository's visibility/creation time and guest-accessible public routes. See `reports/submission-audit.json`. This check does not certify future uptime, ownership declarations, or successful model calls merely from configuration.
 
 The browser script requires installed Google Chrome, which is available in this workspace. It opens two browser contexts, reloads one offline, checks convergence, signs up, makes a prediction and verifies its award, checks Ask against credited batter runs, tests the over grouping and key-moments filter, checks layouts at 320px, 390px, 768px, and desktop widths, verifies feed and recap text size and contrast, checks keyboard tabs, and saves screenshots. Set `TEST_URL` to change the browser target.
 

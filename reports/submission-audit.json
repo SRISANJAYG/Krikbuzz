@@ -1,0 +1,27 @@
+{
+  "timestamp": "2026-12-25T12:21:51.196Z",
+  "localPassed": true,
+  "local": {
+    "missing": [],
+    "missingReadmeSections": [],
+    "workingFilesScanned": 75,
+    "historicalBlobsScanned": 138,
+    "secretFindings": [],
+    "firstLocalCommit": "2026-12-25T14:05:47+05:30"
+  },
+  "publicChecks": {
+    "repository": {
+      "url": "https://github.com/SRISANJAYG/Krikbuzz",
+      "public": true,
+      "createdAt": "2026-12-25T12:10:22Z",
+      "createdAfterUnlock": true,
+      "defaultBranch": "main"
+    }
+  },
+  "unverified": [
+    "Checks not performed against a live URL remain pending.",
+    "Hosted 50-client latency, browser walkthrough, provider quota, restart persistence and moderation need deployed evidence.",
+    "Owner must confirm account/billing continuity through 31 January 2027, old-key revocation, and their personal authorship/understanding declaration."
+  ],
+  "scanScope": "Configured local credentials and common Groq/OpenAI key patterns in working files and reachable Git history. Values/lines are never emitted. This targeted scan cannot detect every secret format."
+}

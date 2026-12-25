@@ -17,7 +17,8 @@
         "test:browser": "tsx scripts/test-browser.ts",
         "env:init": "tsx scripts/setup-env.ts",
         "test:redis": "tsx scripts/test-redis.ts",
-        "verify:ai": "tsx scripts/verify-ai.ts"
+        "verify:ai": "tsx scripts/verify-ai.ts",
+        "check:submission": "tsx scripts/check-submission.ts"
     },
     "keywords": [],
     "author": "",

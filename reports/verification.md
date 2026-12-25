@@ -6,7 +6,7 @@ Verified on 25 December 2026 using Windows, Node.js 24.10.0, PostgreSQL 17 in Do
 | --- | --- |
 | `npm.cmd run env:init` | Preserves the existing environment. A new setup generates a random signing secret. |
 | `npm.cmd run db:migrate` twice | Both application migrations applied successfully. Repeating the command succeeds. |
-| `npm.cmd test` | Eleven checks pass, including scorecard boundaries, partnerships, bowling rotation, maidens and extras, plus provider configuration, budgets, and recovery. |
+| `npm.cmd test` | Thirteen checks pass, including clock-offset bounds and invalid calibration rejection, scorecard boundaries, partnerships, bowling rotation, maidens and extras, plus provider configuration, budgets, and recovery. |
 | `npm.cmd run test:db` | Isolated schema, repeated migrations, demo seeding, and repeated admin provisioning pass. |
 | `npm.cmd run test:integration` | Fifteen checks pass, including live scorecard figures and sequence-bounded upgrades of legacy replay snapshots, the existing contract, summaries, fallbacks, and atomic outbox rollback. |
 | `npm.cmd run build` | Strict TypeScript checking and Vite production compilation pass. |
@@ -35,3 +35,13 @@ Keys remain in the ignored server environment. A scan of three frontend text art
 The Redis check uses an explicit local HTTP provider test double, and its success verifies adapter wiring and shared infrastructure. The recorded Redis interruption retained five pending outbox events, and both clients recovered without sequence errors. Killing the elected process transferred simulator and relay ownership to the survivor. See [redis.json](redis.json). The two production containers additionally passed a shared live range and recap read. See [redis-containers.json](redis-containers.json).
 
 A compatible hosting account is not connected. The public reviewer URL, HTTPS/WSS checks, hosted latency measurements, and public multi-instance live-provider load remain unverified. Long-running free-tier availability depends on account quotas. Innings recaps and Redis scaling are implemented. Offline scorecards, voice, and push remain later bonus features in PLAN.md.
+
+## Submission preparation checks
+
+The original brief has been compared with all required endpoint names and M1–M7/G1–G2 requirements in REQUIREMENTS.md. Architecture diagrams, data model, trade-offs, reviewer login instructions, feature status, development/runtime AI usage disclosure and a submission description are included.
+
+`npm.cmd run check:submission -- --check-public` passes local document checks and a targeted scan of working files and reachable historical blobs. It confirms the selected GitHub repository is public and was created after the required unlock time. The audit never emits credential values. See [submission-audit.json](submission-audit.json). GitHub CI is prepared; its hosted run must be verified after pushing.
+
+`npm.cmd run test:ws -- --clients 50 --timing bounded-wall --output reports/ws-clock-local.json` passes locally. Twenty uncached clock samples bound offset, with a 25ms drift allowance. All 597 live samples have a conservative upper bound below one second (maximum 28ms), with no gaps, duplicates or reorders and 13ms reconnect catch-up. See [ws-clock-local.json](ws-clock-local.json). This exercises remote-capable timing locally and does not establish public-host latency. The new clock route does not alter the required health response.
+
+The final Docker build includes the current scorecard UI and a health check that respects PORT. A Linux-container smoke test at PORT=10000 passes native Argon2 hashing/verification, the exact health response, and the uncached clock endpoint. See [release-image.json](release-image.json). The Render configuration is prepared but not provider-validated or provisioned. Hosting account access and approval of charges are still required before the public release.

@@ -36,6 +36,10 @@ export function createApp(ai = new AiService()) {
   app.get("/api/health", (_request, response) => {
     response.json({ status: "ok" });
   });
+  app.get("/api/time", (_request, response) => {
+    response.setHeader("Cache-Control", "no-store");
+    response.json({ now: Date.now() });
+  });
   app.get("/api/matches", async (_request, response) => {
     const { rows } = await pool.query("SELECT id FROM matches ORDER BY id");
     response.json(await Promise.all(rows.map((row) => matchState(row.id))));

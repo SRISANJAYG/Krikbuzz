@@ -91,7 +91,7 @@ Verify the documented flow from a clean checkout or equivalent isolated setup. R
 
 | Item | Current record |
 | --- | --- |
-| Latest verified build and test commands | Build, eleven unit checks, fifteen integration checks, and the expanded browser walkthrough pass. Scorecard checks cover extras, maidens, partnerships, and legacy snapshots. Earlier Redis, real-key provider, database, and production scaling evidence remains in reports. |
+| Latest verified build and test commands | Build, thirteen unit checks, fifteen integration checks, isolated database provisioning, and the expanded browser walkthrough pass. Scorecard checks cover extras, maidens, partnerships, and legacy snapshots. The bounded-clock 50-client mode passes locally. Earlier Redis and real-key evidence remains in reports. |
 | Local preview and 50-client measurements | http://localhost:3001. The recorded 50-client range contains 12 deliveries per client and 597 live samples. p50 0.6135 ms, p95 1.1073 ms, p99 1.2475 ms, max 1.33 ms. Zero gaps, duplicates, or reorders. Reconnect catch-up 16 ms. Shared monotonic timing on one Windows host. See reports/ws-local.json. |
 | Hosted provider checks and reviewer URL | Groq real-key checks pass in an isolated database and on the running preview. The API key is excluded from Git, frontend artifacts, and public responses. Public hosting, HTTPS/WSS, and hosted latency remain unverified. |
 | Credential replacement | Replacement Groq key selected from the ignored .env file. All live-provider checks pass again. Previous-key revocation remains unverified. |
@@ -111,3 +111,12 @@ Use the shared plan during implementation and verification in one builder thread
 - Darkened muted labels, brightened hero text and ordinary ball pills, and added matching teal/gold/rose outcomes to both ball displays. Recap headings identify previous fixtures. Removed visible feed event IDs and duplicate Live indicators, added the active navigation state, over separators, and row hover feedback. Reduced motion disables the status pulse.
 - Verified live figures, text contrast, navigation, reduced motion, responsive batting tables, replay, predictions, and grounded Ask in Chrome. Saved final screenshots and checks in reports/browser.json, reports/desktop.png, and reports/mobile.png.
 - Deployment remains last. Public HTTPS/WSS, hosted latency, sustained free-tier capacity, and old-key revocation remain unverified. The current UI work does not require a new key or a database migration.
+
+## Submission preparation
+
+- Received the complete original Krikbuzz brief. Required HTTP/WebSocket endpoint names match the implementation. The brief contains no required named AI tools. Added the M1–M7/G1–G2 audit in REQUIREMENTS.md.
+- Added ARCHITECTURE.md with component/data-model diagrams and trade-offs, AI_USAGE.md with development/runtime disclosure, explicit README feature status and test-login instructions, and SUBMISSION.md with the three-line description and release gates.
+- Added a repeatable current-file/Git-history credential audit and public repository checks. GitHub API confirms https://github.com/SRISANJAYG/Krikbuzz is public, created 25 December 2026 at 12:10:22 UTC, after the required unlock. The repository is selected for the authorized push to main.
+- Added GitHub CI, a reviewed but not provisioned Render deployment template, and a configurable Docker health-check port. The template uses paid persistent resources; no charges or resources have been authorized or created.
+- Added /api/time and conservative clock-calibrated remote WebSocket test support. Its local 50-client run passes with 597 live samples, maximum upper bound 28ms including uncertainty, zero gaps/duplicates/reorders, and 13ms reconnect catch-up. This validates the test mode locally; hosted measurements remain pending.
+- Awaiting the owner's hosting account selection and approval of any provider charges. Public deployment, incognito/restart/AI checks, hosted fan-out measurement, continued availability through 31 January 2027, old-key revocation and the owner's personal declaration remain open.

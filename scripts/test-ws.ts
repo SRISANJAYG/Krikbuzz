@@ -4,6 +4,7 @@ import os from "node:os";
 import assert from "node:assert/strict";
 import { WebSocket } from "ws";
 import type { BallEvent, Match, SocketEvent } from "../src/shared/types.js";
+import { intersectClock, upperLatency, type ClockBounds } from "./clock-bounds.js";
 
 const { values } = parseArgs({
   options: {
@@ -11,6 +12,7 @@ const { values } = parseArgs({
     url: { type: "string", default: "http://localhost:3001" },
     balls: { type: "string", default: "12" },
     output: { type: "string", default: "reports/ws-local.json" },
+    timing: { type: "string" },
   },
 });
 const count = Number(values.clients);
@@ -24,10 +26,27 @@ const base = values.url!.replace(/\/$/, "");
 const sameHost = ["localhost", "127.0.0.1", "[::1]"].includes(
   new URL(base).hostname,
 );
-assert(
-  sameHost,
-  "This timing method requires the server and clients on the same host. Hosted latency requires a verified clock method.",
-);
+assert(sameHost || new URL(base).protocol === "https:", "Public tests require HTTPS/WSS");
+const timing = values.timing || (sameHost ? "monotonic" : "bounded-wall");
+assert(["monotonic", "bounded-wall"].includes(timing), "Use monotonic or bounded-wall timing");
+assert(timing !== "monotonic" || sameHost, "Monotonic timing requires the server's host");
+async function calibrate() {
+  let bounds: ClockBounds = { lower: -Infinity, upper: Infinity, samples: 0 };
+  for (let index = 0; index < 10; index++) {
+    const sent = Date.now();
+    const monotonic = performance.now();
+    const response = await fetch(`${base}/api/time?sample=${index}-${sent}`, { cache: "no-store", signal: AbortSignal.timeout(10000) });
+    assert(response.ok, "Clock endpoint unavailable; remote latency is inconclusive");
+    const { now } = await response.json() as { now: number };
+    const received = Date.now();
+    assert(Math.abs(received - sent - (performance.now() - monotonic)) < 20, "Client clock stepped during calibration");
+    bounds = intersectClock(bounds, sent, received, now);
+  }
+  return bounds;
+}
+const clock = timing === "bounded-wall" ? await calibrate() : null;
+const testWallStart = Date.now();
+const testMonotonicStart = performance.now();
 const response = await fetch(`${base}/api/matches`);
 assert(response.ok);
 const initial = ((await response.json()) as Match[]).find(
@@ -75,10 +94,15 @@ function connect(client: Client) {
       client.errors.push(`Duplicate ${event.seq}`);
     client.last = event.seq;
     client.events.set(event.seq, event);
-    if (event.broadcastMonotonicNs && event.seq > sharedStart && event.seq <= end) {
-      const timestamp = BigInt(event.broadcastMonotonicNs);
-      client.delays.push(Number(process.hrtime.bigint() - timestamp) / 1e6);
-      broadcasts.set(event.seq, Number(timestamp) / 1e6);
+    if (event.seq > sharedStart && event.seq <= end) {
+      if (timing === "monotonic" && event.broadcastMonotonicNs) {
+        const timestamp = BigInt(event.broadcastMonotonicNs);
+        client.delays.push(Number(process.hrtime.bigint() - timestamp) / 1e6);
+        broadcasts.set(event.seq, Number(timestamp) / 1e6);
+      } else if (clock && event.broadcastAt !== undefined) {
+        client.delays.push(upperLatency(Date.now(), event.broadcastAt, clock));
+        broadcasts.set(event.seq, event.broadcastAt);
+      }
     }
   });
 }
@@ -120,6 +144,13 @@ try {
       clients[0].events.get(end)!.score,
     );
   }
+  let finalClock: ClockBounds | null = null;
+  if (clock) {
+    assert(Math.abs(Date.now() - testWallStart - (performance.now() - testMonotonicStart)) < 20, "Client wall clock stepped; latency is inconclusive");
+    finalClock = await calibrate();
+    assert(Math.abs(finalClock.lower - clock.lower) <= 25 && Math.abs(finalClock.upper - clock.upper) <= 25,
+      "Clock uncertainty changed by more than 25ms; repeat the remote test");
+  }
   const delays = clients
     .flatMap((client) => client.delays)
     .sort((a, b) => a - b);
@@ -139,8 +170,11 @@ try {
       cpu: os.cpus()[0]?.model,
       url: base,
     },
-    method:
-      "Server process.hrtime.bigint timestamp immediately before broadcast, subtracted from client process.hrtime.bigint receipt on the same Windows host. This shared monotonic clock avoids wall-clock corrections. Replayed events excluded from live latency.",
+    method: timing === "monotonic"
+      ? "Server process.hrtime.bigint timestamp immediately before broadcast, subtracted from client process.hrtime.bigint receipt on the same host. Replayed events excluded."
+      : "Conservative live latency upper bounds from 10 uncached HTTP clock samples before and after the run. Offset lies between serverTime-clientReceive and serverTime-clientSend, with 1ms timestamp resolution and 25ms drift allowance. Assumes no intermediate server clock step and stable offset within the allowance; endpoint bounds and client wall/monotonic drift are checked. Replayed events excluded. Values include uncertainty, not estimated one-way latency.",
+    timing,
+    clockCalibration: clock ? { initial: clock, final: finalClock, driftAllowanceMs: 25 } : null,
     clients: count,
     sharedRange: [sharedStart + 1, end],
     deliveriesPerClient: range,

@@ -1,0 +1,101 @@
+# Krikbuzz Live architecture
+
+Krikbuzz Live simulates a continuous sequence of four-over, two-innings cricket exhibitions. PostgreSQL is authoritative. The browser renders committed snapshots and recovers missed deliveries using a contiguous sequence cursor. The implementation supports a single Node process and an optional two-instance Redis profile.
+
+## Components
+
+```mermaid
+flowchart LR
+  Fan[React mobile-first client] -->|REST and Bearer auth| API[Express API]
+  Fan <-->|WebSocket replay and live events| Hub[WebSocket hub]
+  API --> DB[(PostgreSQL)]
+  Sim[Simulator elected by advisory lock] --> Engine[Serialized scoring transaction]
+  Engine --> DB
+  Engine -->|After commit, single instance| Hub
+  Workers[Commentary and summary workers] --> DB
+  Workers --> AI[Validated provider adapter]
+  API -->|Moderation and Ask classification| AI
+  AI --> LLM[Groq / OpenAI / custom compatible API]
+  DB --> Outbox[Transactional outbox relay]
+  Outbox --> Redis[(Optional Redis pub/sub and quotas)]
+  Redis --> Hub
+```
+
+The production Docker image serves the Vite build, API, and WebSocket endpoint from one Express HTTP server. TLS terminates at the hosting proxy. The simulator ticks approximately every two seconds and creates the next fixture after the previous two innings complete. It resumes durable state on restart.
+
+## Data model
+
+```mermaid
+erDiagram
+  MATCHES ||--o{ INNINGS : contains
+  INNINGS ||--o{ DELIVERIES : records
+  INNINGS ||--o{ PREDICTION_TARGETS : offers
+  PREDICTION_TARGETS ||--o{ PREDICTIONS : receives
+  USERS ||--o{ PREDICTIONS : makes
+  PREDICTIONS ||--o| PREDICTION_RESULTS : settles
+  MATCHES ||--o{ CHAT : contains
+  USERS ||--o{ CHAT : writes
+  MATCHES ||--o{ EVENT_OUTBOX : publishes
+```
+
+| Table | Key and responsibility |
+| --- | --- |
+| `users` | UUID; unique normalized email; Argon2id hash; server-controlled fan/admin role. |
+| `matches` | Match ID, fixed teams/rosters, fixture, current innings and latest sequence. |
+| `innings` | Composite `(match_id,id)`; fixture, batting team, state, batters, strike, totals, result and persisted recap. |
+| `deliveries` | Composite `(match_id,seq)`; innings/over, batter runs, extras, legality, wicket, score snapshot and commentary. |
+| `prediction_targets` | Composite `(match_id,innings,over_number)`; open/locked/settled/void. |
+| `predictions` | UUID; unique match/innings/over/user; chosen bucket. |
+| `prediction_results` | One row per prediction; terminal status and points, preventing double awards. |
+| `chat` | Identity ID; match/user, approved text and timestamp. |
+| `event_outbox` | Identity ID; committed event and publication status for Redis delivery. |
+
+Foreign keys connect deliveries and targets to innings and predictions to their target/user. Replay uses the delivery primary key; an innings/over index supports scoring. Recent chat and pending commentary, summaries, and outbox rows have indexes. SQL migrations are transactional, ordered, and serialized by an advisory lock. See `migrations/`.
+
+## Scoring, predictions and publication
+
+`recordDelivery` serializes work per match. Its database transaction locks the match row, locks the current prediction target, applies the delivery, updates strike and innings state, increments the sequence, inserts the delivery, settles or voids predictions, and saves the resulting snapshot. In Redis mode it also inserts the event into the outbox. Only committed state is published.
+
+Wides and no-balls do not advance overs. Batter runs exclude extras. The simulator supports legal deliveries, wides, no-balls, and striker wickets; it is an exhibition engine rather than a complete cricket rules engine. Each innings ends at 24 legal balls, ten wickets, or a successful chase. Completed innings retain their final snapshot until the next delivery starts the next innings. Sequence and innings IDs increase across fixture boundaries.
+
+Prediction submission takes the same match lock as scoring. A wide or no-ball locks the over just as a legal first delivery does. The unique user/over constraint enforces one pick. A correct bucket earns 10, an adjacent bucket 3, and the remaining bucket 0. An innings ending in an unfinished over voids that over's picks with zero points.
+
+The scorecard derives boundaries, partnerships and bowling from deliveries at the snapshot's sequence. The last five fielders rotate one over each. Old deliveries did not store a bowler; historical assignment is inferred with that same simulation rule. This choice is documented rather than presented as external cricket data.
+
+## Replay and recovery
+
+The socket subscribes before reading the database cutoff. It buffers live arrivals while replaying ordered batches after `since`, discards duplicates up to the cutoff, then flushes newer events before normal streaming. Gaps, excessive buffering, or backpressure close the connection so the client can recover.
+
+The browser stores its score, bounded feed tail, and contiguous cursor together. It advances only for the next delivery sequence. Commentary merges by sequence without advancing the cursor. Chat merges by persisted message ID; leaderboard updates carry a version; recaps merge by innings. Reconnect fetches durable ancillary data. A five-second database watermark reveals a committed ball whose post-commit socket publication was missed. Ping/pong detects stale connections.
+
+## Authentication and AI boundaries
+
+Passwords use Argon2id. Expiring HS256 JWTs include an issuer; authenticated requests reload the database user and role. Signup always creates fans. Admin provisioning is a separate script. Inputs and bodies are bounded; SQL uses parameters. Auth and Ask quotas are per IP, and chat permits five attempts per rolling ten seconds per user, reserving a slot before moderation.
+
+Provider keys live in server environment variables. The provider adapter enforces a deadline, concurrency cap, safe errors, JSON validation and configurable budgets. Groq uses its own key and fixed endpoint. Client code receives no provider secret.
+
+The model selects a commentary style; server templates fill names and numbers from that ball only. Every committed delivery receives a persisted line asynchronously. Validated styles are cached by outcome; outages or exhausted background budgets use factual wording. This is AI-assisted commentary with caching and fallback, not one fresh provider request for every delivery.
+
+Ask captures a fixture, innings and sequence watermark before model classification. Only supported intents/scopes survive schema validation. Server queries compute facts at that bound, including tied leaders and runs credited to the bat, then render the answer. Unsupported or ambiguous requests are refused or clarified. Common questions retain deterministic classification during outages. The model cannot provide arbitrary SQL or supply score values.
+
+Moderation must return a validated allow/deny decision. Denial returns 422; provider failure or invalid output returns 503, with no stored or broadcast chat. Summaries have three server-computed highlights; the model can only order their keys. See [AI_USAGE.md](AI_USAGE.md).
+
+## Scaling and trade-offs
+
+| Choice | Benefit | Cost or limit |
+| --- | --- | --- |
+| PostgreSQL and one match lock | Atomic score, picks, sequence and settlement | One match's writes serialize; transaction time must stay below delivery cadence. |
+| Saved score snapshot per delivery | Exact recovery and reproducible grounded facts | History and replay responses grow continuously. |
+| Same-origin Express deployment | One public URL and ordinary WebSocket upgrades | Needs an always-running process; a static-only host is insufficient. |
+| Advisory-lock worker election | One simulator and worker owner with takeover | Needs dedicated database connections and careful shutdown. |
+| Optional Redis and outbox | Two hubs share events and quotas; committed events survive interruptions | Additional service and eventual publication; clients deduplicate retried envelopes. |
+| Bounded AI and factual templates | Scores remain correct during outages and quota limits | Commentary variety and interactive AI capacity depend on provider availability. |
+| Contiguous browser cursor | Deterministic recovery after offline reload | Local storage can be unavailable; server recovery remains necessary. |
+
+At 100,000 connections, socket memory, proxy limits, outbound bandwidth and reconnect bursts need capacity testing. Full-history REST replay would amplify database and response load. A larger deployment needs measured fan-out capacity, bounded/paginated recovery alongside the required contract, an archival policy, shared quotas, and sufficient provider capacity. No 100,000-fan claim is made.
+
+## Verification and release
+
+Unit and isolated integration tests cover scoring, prediction races, forced replay races, AI failures, roles and persistence. Chrome checks cover mobile layouts, keyboard access, contrast and offline recovery. The same-host 50-client test uses a shared monotonic clock; those timings are not remote-hosting measurements. Redis interruption and elected-process failover have separate recorded checks.
+
+See [reports/verification.md](reports/verification.md), [REQUIREMENTS.md](REQUIREMENTS.md), and [DEPLOYMENT.md](DEPLOYMENT.md). Public HTTPS/WSS, hosted fan-out latency, reviewer access and continued availability through 31 January 2027 must be verified after deployment. Recorded real-provider tests are point-in-time evidence, not a guarantee of future free-tier quota.

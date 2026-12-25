@@ -1,0 +1,43 @@
+name: Verify Krikbuzz
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: krikbuzz
+          POSTGRES_PASSWORD: ci-database-only
+          POSTGRES_DB: krikbuzz
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U krikbuzz"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://krikbuzz:ci-database-only@127.0.0.1:5432/krikbuzz
+      JWT_SECRET: ci-only-placeholder-never-use-in-a-deployment
+      AI_PROVIDER: custom
+      AI_API_KEY: ci-test-placeholder
+      AI_MODEL: ci-test-model
+      AI_BASE_URL: http://127.0.0.1:1
+      REDIS_URL: ""
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run test:db
+      - run: npm run test:integration
+      - run: npm run build
+      - run: npm run check:submission
