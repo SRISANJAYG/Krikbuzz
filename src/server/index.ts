@@ -5,7 +5,7 @@ import express from "express";
 import type { PoolClient } from "pg";
 import { createApp } from "./app.js";
 import { pool } from "./db.js";
-import { attachSockets, publish } from "./socket.js";
+import { attachSockets, publish, recoverSockets } from "./socket.js";
 import { recordDelivery, randomOutcome } from "./engine.js";
 import { AiService, startCommentary } from "./ai.js";
 import { startSummaries } from "./summaries.js";
@@ -18,7 +18,19 @@ const selectedProvider = providerConfig();
 console.log(
   `AI provider ${selectedProvider.name}, model ${selectedProvider.model || "unconfigured"}, key ${selectedProvider.apiKey ? "configured" : "missing"}`,
 );
-const app = createApp(ai);
+const deploymentStandby = process.env.DEPLOYMENT_STANDBY === "true";
+const app = express();
+app.use((request, response, next) => {
+  // Render must accept the new container's health check before draining the old
+  // one. Keep application requests retryable until its simulator lock transfers.
+  if (deploymentStandby && !owner && request.path.startsWith("/api/") && request.path !== "/api/health") {
+    response.setHeader("Retry-After", "1");
+    response.status(503).json({ error: { code: "DEPLOYMENT_RECOVERING", message: "The match is reconnecting after an update. Please retry shortly." } });
+    return;
+  }
+  next();
+});
+app.use(createApp(ai));
 const clientDirectory = fileURLToPath(new URL("../../dist/", import.meta.url));
 if (existsSync(clientDirectory)) {
   app.use(express.static(clientDirectory));
@@ -61,17 +73,19 @@ async function elect() {
       await candidate.query("SELECT pg_try_advisory_lock(740020) AS acquired")
     ).rows[0].acquired;
     if (!acquired) {
-      if (!process.env.REDIS_URL)
+      if (!process.env.REDIS_URL && !deploymentStandby)
         throw new Error(
           "Another server owns the simulator. Configure REDIS_URL for multiple instances.",
         );
       candidate.release();
+      if (!process.env.REDIS_URL) recoverSockets();
       electionTimer = setTimeout(() => {
         pendingElection = elect().catch(fatal);
       }, 1000);
       return;
     }
     owner = candidate;
+    if (deploymentStandby) recoverSockets();
     candidate.on("error", (error) => {
       console.error("Simulator ownership lost", error.message);
       void shutdown();

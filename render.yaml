@@ -16,6 +16,8 @@ services:
         value: "10000"
       - key: TRUST_PROXY_HOPS
         value: "1"
+      - key: DEPLOYMENT_STANDBY
+        value: "true"
       - key: DATABASE_URL
         sync: false
       - key: JWT_SECRET

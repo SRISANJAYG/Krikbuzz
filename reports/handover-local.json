@@ -1,0 +1,9 @@
+{
+  "timestamp": "2026-12-25T17:40:56.671Z",
+  "passed": true,
+  "oldSeq": 1,
+  "newSeq": 2,
+  "standbyHealth": 200,
+  "standbyApplicationStatus": 503,
+  "orderedPersistedReplay": true
+}

@@ -107,6 +107,8 @@ The Docker image trusts the bundled public [Supabase Root 2021 CA](https://supab
 
 The hosted Blueprint selects Groq's `openai/gpt-oss-120b`, which had available free capacity during deployment. Local defaults remain configurable. All free models have finite quotas; changing the model does not guarantee continuous AI availability.
 
+`DEPLOYMENT_STANDBY=true` handles Render's temporary container overlap: the replacement passes the hosting health check, returns retryable 503 responses for application APIs, and retries the simulator lock until the old container drains. WebSockets reconnect and replay persisted deliveries after ownership transfers. A rollout can therefore briefly interrupt the live view. This mode is for a single service's deployment handover; use Redis for multiple active instances.
+
 Render's free service can sleep after 15 minutes without traffic. Supabase Free has a 500 MB database limit and pauses inactive projects after a week. Ledger growth and provider quotas also limit continuous operation. This setup needs public verification and ongoing capacity review to meet the submission's availability requirement. [Render limits](https://render.com/docs/free) · [Supabase limits](https://supabase.com/pricing)
 
 Use the public checks in [SUBMISSION.md](SUBMISSION.md). For hosted socket timing run `npm.cmd run test:ws -- --clients 50 --url https://your-real-hostname --output reports/ws-hosted.json`. Remote runs use uncached clock samples and a drift allowance to report conservative latency bounds. Local runs use a shared monotonic clock. Run `npm.cmd run check:submission -- --check-public --url https://your-real-hostname` for public repository metadata and guest HTTP checks.
