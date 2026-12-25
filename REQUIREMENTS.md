@@ -41,7 +41,7 @@ See [reports/verification.md](reports/verification.md) for measured results. Pre
 
 | Gate | Record |
 | --- | --- |
-| Public GitHub repo created after 21 Dec, 00:00 IST | GitHub API confirms `https://github.com/SRISANJAYG/Krikbuzz` is public and was created at 2026-12-25 12:10:22 UTC, after the required unlock. Final code push is a separate release step. See reports/submission-audit.json. |
+| Public GitHub repo created after 21 Dec, 00:00 IST | GitHub API confirms `https://github.com/SRISANJAYG/Krikbuzz` is public and was created at 2026-12-25 12:10:22 UTC, after the required unlock. The release is pushed to main and GitHub CI passes. See reports/submission-audit.json and reports/github-release.json. |
 | No secrets in current files/history | A local scan of 138 historical blobs found no configured credentials or provider-key patterns before this documentation patch. Repeat the versioned audit before pushing. This is a targeted scan, not proof against every possible secret format. |
 | Working public URL in incognito | Pending hosting and deployed browser verification. |
 | Remains up through 31 Jan | Require independent, persistent hosting and database through 31 January 2027. Future availability requires owner billing/account continuity and monitoring. |
