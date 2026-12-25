@@ -97,7 +97,7 @@ export function startSummaries(ai: AiService, publish: Publish) {
     if (!stopped)
       timer = setTimeout(() => {
         pending = tick();
-      }, 1000);
+      }, 5000);
   }
   pending = tick();
   return async () => {

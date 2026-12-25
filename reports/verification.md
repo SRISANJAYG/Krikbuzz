@@ -12,7 +12,7 @@ Runtime commit `ed09742301de4ddd7b04ea0364b5cec2f1f27f26` runs on Render Free wi
 - [Local deployment handover check](handover-local.json): two processes shared an isolated database; the replacement served health while returning retryable application 503s, then acquired leadership and continued ordered persisted delivery after the first stopped. Render subsequently completed this handover with the old database history retained.
 - Build, 16 unit tests and 17 integration tests passed after the deployment changes. The first hosted run had a 3.022 s cadence gap; subtracting database work from the scheduler delay fixed the measured regression. The targeted public repository/history audit passed. [Audit](submission-audit.json)
 
-Limits: GPT-OSS 20B returned an actual daily-quota 429 before the deployment switched to available GPT-OSS 120B capacity. Finite free quotas still limit all hosted AI; chat returns 503 when moderation is unavailable. Render idle sleep prevents an always-live guarantee. Availability/capacity through 31 January, positive hosted admin simulation, actual incognito testing, old-key revocation and exposed database-password rotation remain unverified or owner actions. Optional Redis scaling was verified locally, not deployed.
+Limits: GPT-OSS 20B returned an actual daily-quota 429 before the deployment switched to available GPT-OSS 120B capacity. Finite free quotas still limit all hosted AI; chat returns 503 when moderation is unavailable. Render idle sleep prevents an always-live guarantee. Availability/capacity through 31 January, positive hosted admin simulation, actual incognito testing and exposed database-password rotation remain unverified or owner actions. The old exposed Groq key was subsequently revoked with owner approval. Optional Redis scaling was verified locally, not deployed.
 
 ## Local verification
 
@@ -31,4 +31,4 @@ The local application review ran on Windows with Node.js 24, PostgreSQL 17, and 
 
 Earlier local container checks verified a non-root Linux image, PostgreSQL state across restart, native Argon2, and a health check on the configured port. The earlier Redis container smoke test served the app and delivered matching snapshots on both nodes. A prior bounded-clock run on localhost recorded a 28 ms maximum upper bound including clock uncertainty. Those checks were local.
 
-Run the commands in the [README](../README.md#test-and-maintain) to reproduce the checks. The former Groq key's revocation remains unverified. Provider credentials belong in the ignored local environment or host secrets.
+Run the commands in the [README](../README.md#test-and-maintain) to reproduce the checks. Provider credentials belong in the ignored local environment or host secrets.

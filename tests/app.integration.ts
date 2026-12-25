@@ -15,6 +15,7 @@ import {
 import { balls, matchState, leaderboard } from "../src/server/store.js";
 import { attachSockets, publish } from "../src/server/socket.js";
 import { generateSummary } from "../src/server/summaries.js";
+import { archiveCompletedFixture } from "../src/server/archives.js";
 import type { BallEvent, SocketEvent, User } from "../src/shared/types.js";
 
 let mode = "allow";
@@ -646,4 +647,32 @@ test("outbox events commit atomically and a failed enqueue rolls back the delive
     if (original === undefined) delete process.env.REDIS_URL;
     else process.env.REDIS_URL = original;
   }
+});
+
+test("lossless completed-fixture archives preserve bounded and full replay", async () => {
+  await fixture("archive");
+  mode = "error";
+  for (let index = 0; index < 5; index++) {
+    for (let ball = 0; ball < 24; ball++) await deliver("archive", { batterRuns: 0, extraType: null, wicket: false });
+    await deliver("archive", one);
+  }
+  await pool.query("UPDATE deliveries SET commentary='Stored commentary',commentary_source='fallback' WHERE match_id='archive'");
+  const innings = (await pool.query("SELECT id FROM innings WHERE match_id='archive' AND status='completed' ORDER BY id")).rows;
+  for (const row of innings) await generateSummary("archive", row.id, ai);
+  const before = await balls("archive", 0);
+  const state = await matchState("archive");
+  const archived = await archiveCompletedFixture("archive");
+  assert(archived && archived.deliveries === 25);
+  assert(archived.compressedBytes < archived.rawBytes / 5);
+  assert.equal((await pool.query("SELECT count(*)::int AS n FROM deliveries WHERE match_id='archive' AND seq<=25")).rows[0].n, 0);
+  assert.deepEqual(await balls("archive", 0), before);
+  assert.deepEqual(await balls("archive", 18, 31, 8), before.filter(b => b.seq > 18 && b.seq <= 31).slice(0, 8));
+  assert.deepEqual(await matchState("archive"), state);
+  assert(await archiveCompletedFixture("archive"));
+  assert.deepEqual(await balls("archive", 0), before);
+  const original = (await pool.query("SELECT sha256 FROM delivery_archives WHERE match_id='archive' AND fixture=1")).rows[0].sha256;
+  await pool.query("UPDATE delivery_archives SET sha256='corrupt' WHERE match_id='archive' AND fixture=1");
+  await assert.rejects(balls("archive", 0), /integrity check failed/);
+  await pool.query("UPDATE delivery_archives SET sha256=$1 WHERE match_id='archive' AND fixture=1", [original]);
+  mode = "allow";
 });

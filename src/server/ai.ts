@@ -193,17 +193,21 @@ export function startCommentary(
   let running: Promise<void> = Promise.resolve();
   async function tick() {
     try {
-      const { rows } = await pool.query<CommentaryBall & { match_id: string; age: number }>(
-        `SELECT match_id,seq,batter_id AS batter,batter_runs AS "batterRuns",
-          extra_runs AS "extraRuns",extra_type AS "extraType",wicket,snapshot AS score,
-          EXTRACT(EPOCH FROM now()-created_at)*1000 AS age
-         FROM deliveries
+      const { rows } = await pool.query<CommentaryBall & { match_id: string; age: number }>({
+        name: "pending-commentary-batch-v2",
+        text: `WITH pending AS (SELECT * FROM deliveries
          WHERE commentary IS NULL AND match_id=(
            SELECT match_id FROM deliveries WHERE commentary IS NULL ORDER BY created_at,match_id,seq LIMIT 1
-         )
-         ORDER BY created_at,seq LIMIT $1`,
-        [options.batchSize],
-      );
+         ) ORDER BY created_at,seq LIMIT $1)
+         SELECT match_id,seq,batter_id AS batter,batter_runs AS "batterRuns",
+          extra_runs AS "extraRuns",extra_type AS "extraType",wicket,
+          jsonb_build_object('runs',snapshot->'runs','wickets',snapshot->'wickets') AS score,
+          EXTRACT(EPOCH FROM now()-created_at)*1000 AS age
+         FROM pending WHERE (SELECT count(*) FROM pending)=$1
+           OR (SELECT EXTRACT(EPOCH FROM now()-min(created_at))*1000 FROM pending)>=$2
+         ORDER BY created_at,seq`,
+        values: [options.batchSize, options.maxWaitMs],
+      });
       if (rows.length && (rows.length === options.batchSize || rows[0].age >= options.maxWaitMs)) {
         const matchId = rows[0].match_id;
         // Drain old backlog without spending interactive quota on stale deliveries.
@@ -233,7 +237,7 @@ export function startCommentary(
     if (!stopped)
       timer = setTimeout(() => {
         running = tick();
-      }, 300);
+      }, 2000);
   }
   running = tick();
   return async () => {

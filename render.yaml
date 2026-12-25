@@ -18,6 +18,8 @@ services:
         value: "1"
       - key: DEPLOYMENT_STANDBY
         value: "true"
+      - key: ARCHIVE_OLD_FIXTURES
+        value: "true"
       - key: DATABASE_URL
         sync: false
       - key: JWT_SECRET

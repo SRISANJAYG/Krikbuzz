@@ -1,0 +1,20 @@
+name: Public demo availability
+on:
+  schedule:
+    - cron: '3-58/5 * * 1,12 *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: public-demo-availability
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node scripts/check-live.mjs

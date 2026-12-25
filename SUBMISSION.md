@@ -23,11 +23,11 @@ Next I would measure large-scale fan-out and add an offline scorecard, wicket no
 - [x] Hosted signup/login, fan rejection from admin simulation, replay, predictions and settlement, leaderboard, real moderated chat (201/422), provider commentary, grounded Ask, and persisted history across redeployment passed. Recaps rendered in the browser. Positive admin simulation remains verified locally rather than on the hosted service.
 - [x] The hosted 50-client check passed: maximum conservative latency bound 228 ms; reconnect catch-up 909 ms, no gaps, duplicates or reorders. [Timing and raw results](reports/ws-hosted.json).
 - [ ] Persistent hosting/database and provider access remain available through 31 January 2027.
-- [ ] The owner has revoked the older exposed provider key.
+- [x] The older exposed Groq key was revoked with owner approval; the active replacement key remains configured.
 - [ ] The owner reviewed the implementation and can explain replay, grounding and 100,000-fan limits, and can truthfully confirm the submission declaration.
 
 Confirm the final links in the assessment form before submitting. The supplied form listed 27 December 2026 at 23:59 IST and locks links after submission. See the [deployment instructions](README.md#containers-and-deployment) and [AI usage log](README.md#ai-usage-log).
 
-The free Render service sleeps when idle, and free database/provider quotas are finite. Continuous simulation and AI availability through 31 January are not guaranteed. The older exposed provider key's revocation and rotation of the database password shared in chat remain owner actions. Credentials are stored in Render secrets and are absent from tracked files. [Hosted smoke results](reports/hosted-smoke.json)
+The free Render service sleeps when idle, and free database/provider quotas are finite. The availability workflow checks health and persisted simulator progression every five minutes through 31 January 2027, 23:59 IST. Lossless archives and reduced SQL traffic lower capacity pressure. GitHub schedules can be delayed, and quotas are shared, so continuous simulation and AI availability through that date remain unguaranteed. Rotation of the database password shared in chat remains an owner action. Credentials are stored in Render secrets and are absent from tracked files. [Hosted smoke results](reports/hosted-smoke.json)
 
 The first published release passed Linux install, unit tests, database checks, API/WebSocket integration tests, production build, and the submission audit. [GitHub CI for the earlier release](https://github.com/SRISANJAYG/Krikbuzz/actions/runs/51784360889)

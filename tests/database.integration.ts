@@ -55,7 +55,7 @@ test("migrations, demo seed, and admin provisioning work in an isolated database
     );
     assert.equal(
       (await database.query("SELECT * FROM schema_migrations")).rowCount,
-      4,
+      5,
     );
     const users = await database.query("SELECT * FROM users");
     assert.equal(users.rowCount, 1);

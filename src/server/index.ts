@@ -11,6 +11,7 @@ import { AiService, startCommentary } from "./ai.js";
 import { startSummaries } from "./summaries.js";
 import { startRedis, startRelay } from "./redis.js";
 import { providerConfig } from "./providers.js";
+import { startArchives } from "./archives.js";
 
 const stopRedis = await startRedis();
 const ai = new AiService();
@@ -47,6 +48,7 @@ let simulationTimer: NodeJS.Timeout;
 let pendingTick: Promise<void> = Promise.resolve();
 let pendingElection: Promise<void> = Promise.resolve();
 let stopWorkers: (() => Promise<void>)[] = [];
+const deliveryIntervalMs = 2600;
 
 async function tick() {
   if (stopping || !owner) return;
@@ -63,7 +65,7 @@ async function tick() {
   if (!stopping && owner)
     simulationTimer = setTimeout(() => {
       pendingTick = tick();
-    }, Math.max(0, 2000 - (performance.now() - started)));
+    }, Math.max(0, deliveryIntervalMs - (performance.now() - started)));
 }
 async function elect() {
   if (stopping || owner) return;
@@ -91,10 +93,11 @@ async function elect() {
       void shutdown();
     });
     stopWorkers = [startCommentary(ai, publish), startSummaries(ai, publish)];
+    if (process.env.ARCHIVE_OLD_FIXTURES === "true") stopWorkers.push(startArchives());
     if (process.env.REDIS_URL) stopWorkers.push(startRelay());
     simulationTimer = setTimeout(() => {
       pendingTick = tick();
-    }, 2000);
+    }, deliveryIntervalMs);
     console.log("Simulator and outbox leadership acquired");
   } catch (error) {
     if (owner !== candidate) candidate.release();

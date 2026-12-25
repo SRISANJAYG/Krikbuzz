@@ -30,7 +30,7 @@ For admin testing, set `ADMIN_EMAIL`, `ADMIN_NAME`, and `ADMIN_PASSWORD` (12 cha
 
 | Requirement | Verification status |
 | --- | --- |
-| M1–M2 Auth, roles, match, and scorecard | Verified. The simulator delivers about every two seconds and persists match history across fixtures. |
+| M1–M2 Auth, roles, match, and scorecard | Verified. The simulator targets a 2.6-second interval and persists match history across fixtures. |
 | M3 WebSocket delivery and replay | Hosted 50-client check passed: maximum conservative latency bound 228 ms, maximum ball interval 2.085 s, ordered reconnect with no gaps or duplicates. [Hosted evidence](reports/ws-hosted.json). |
 | M4 Predictions and standings | Verified. Opening picks are available before their innings starts. The first delivery locks picks, and exact and adjacent picks earn 10 and 3 points respectively. |
 | M5–M6 Chat and AI | Hosted real commentary, safe-chat approval, abuse blocking (422), and grounded Ask verified. Free quota exhaustion was also observed; chat fails closed and factual fallbacks remain available. See the [verification record](reports/verification.md). |
@@ -113,8 +113,12 @@ The hosted Blueprint selects Groq's `openai/gpt-oss-120b`, which had available f
 
 Render's free service can sleep after 15 minutes without traffic. Supabase Free has a 500 MB database limit and pauses inactive projects after a week. Ledger growth and provider quotas also limit continuous operation. Public smoke checks passed, but this free setup does not guarantee the brief's always-live behavior or availability through 31 January 2027. [Render limits](https://render.com/docs/free) · [Supabase limits](https://supabase.com/pricing)
 
+The public `availability.yml` workflow checks health and persisted simulator progression every five minutes through 31 January 2027, 23:59 IST, without API keys or a local computer. `scripts/check-live.mjs` stops sending requests at the deadline. These requests can reduce idle sleep, but GitHub schedules may be delayed or dropped. Render's 750 monthly free hours are shared with other services; a 31-day month uses 744 hours for one continuously running instance. Bandwidth, database quotas, provider limits and maintenance still prevent an uptime guarantee. No paid plan or payment method is configured.
+
+The hosted Blueprint enables lossless completed-fixture archives and reduces repeated database traffic. Old deliveries remain available through the original replay API. Run `node scripts/measure-capacity.mjs` against local PostgreSQL to measure a disposable two-minute simulation; it refuses hosted database URLs. Its projections exclude real users, TLS and provider calls and must not be treated as quota guarantees. See [capacity evidence](reports/capacity-local.json) and [compression sample](reports/archive-capacity.json).
+
 Use the public checks in [SUBMISSION.md](SUBMISSION.md). For hosted socket timing run `npm.cmd run test:ws -- --clients 50 --url https://your-real-hostname --output reports/ws-hosted.json`. Remote runs use uncached clock samples and a drift allowance to report conservative latency bounds. Local runs use a shared monotonic clock. Run `npm.cmd run check:submission -- --check-public --url https://your-real-hostname` for public repository metadata and guest HTTP checks.
 
 ## Known limitations
 
-The match is simulated. Full-history replay grows with the delivery ledger, and fan-out at 100,000 connections remains untested. Offline scorecard, voice Ask, and wicket push are deferred. Provider quotas control sustained AI availability. At the normal cadence, continuous commentary can need about 4,320 batch requests per day, plus recaps. Commentary and supported Ask use factual fallback during outages or quota limits. Chat requires working moderation. Public HTTPS/WSS and hosted performance still need verification.
+The match is simulated. Full-history replay grows with the delivery ledger, and fan-out at 100,000 connections remains untested. Offline scorecard, voice Ask, and wicket push are deferred. Provider quotas control sustained AI availability. Continuous commentary would require thousands of batch calls per day, plus recaps, exceeding the configured free budget. Commentary and supported Ask use factual fallback during outages or quota limits. Chat requires working moderation. Public HTTPS/WSS and hosted performance were verified for recorded test windows; continuous uptime is not guaranteed.

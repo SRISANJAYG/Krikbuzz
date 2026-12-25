@@ -21,7 +21,7 @@ flowchart LR
   Redis --> Hub
 ```
 
-The production Docker image serves the Vite build, API, and WebSocket endpoint from one Express HTTP server. TLS terminates at the hosting proxy. The simulator ticks approximately every two seconds and creates the next fixture after the previous two innings complete. It resumes durable state on restart.
+The production Docker image serves the Vite build, API, and WebSocket endpoint from one Express HTTP server. TLS terminates at the hosting proxy. The simulator targets a 2.6-second interval, allowing headroom under the three-second contract while reducing free-tier traffic. It creates the next fixture after the previous two innings complete and resumes durable state on restart.
 
 ## Data model
 
@@ -36,6 +36,7 @@ erDiagram
   MATCHES ||--o{ CHAT : contains
   USERS ||--o{ CHAT : writes
   MATCHES ||--o{ EVENT_OUTBOX : publishes
+  MATCHES ||--o{ DELIVERY_ARCHIVES : retains
 ```
 
 | Table | Key and responsibility |
@@ -44,6 +45,7 @@ erDiagram
 | `matches` | Match ID, fixed teams/rosters, fixture, current innings and latest sequence. |
 | `innings` | Composite `(match_id,id)`; fixture, batting team, state, batters, strike, totals, result and persisted recap. |
 | `deliveries` | Composite `(match_id,seq)`; innings/over, batter runs, extras, legality, wicket, score snapshot and commentary. |
+| `delivery_archives` | Composite `(match_id,fixture)`; losslessly compressed completed delivery rows, sequence range, row count and SHA-256 integrity digest. |
 | `prediction_targets` | Composite `(match_id,innings,over_number)`; open/locked/settled/void. |
 | `predictions` | UUID; unique match/innings/over/user; chosen bucket. |
 | `prediction_results` | One row per prediction; terminal status and points, preventing double awards. |
@@ -51,6 +53,8 @@ erDiagram
 | `event_outbox` | Identity ID; committed event and publication status for Redis delivery. |
 
 Foreign keys connect deliveries and targets to innings and predictions to their target/user. Replay uses the delivery primary key; an innings/over index supports scoring. Recent chat and pending commentary, summaries, and outbox rows have indexes. SQL migrations are transactional, ordered, and serialized by an advisory lock. See `migrations/`.
+
+With `ARCHIVE_OLD_FIXTURES=true`, a leader-only worker atomically moves completed fixtures older than the latest three into Brotli archives after commentary and summaries finish. It validates a compression round trip before replacing live rows. Replay reads live and archived rows in one repeatable-read snapshot, checks archive integrity, orders by sequence and applies the original cutoff/limit. Every delivery, score and commentary remains recoverable; this is storage compaction rather than retention expiry. Current scoring and grounded Ask use the unarchived fixtures. Scoring SQL uses prepared statements on session-pooled connections, reuses transaction-local state and updates only the batter who faced the delivery to limit database traffic.
 
 ## Scoring, predictions and publication
 

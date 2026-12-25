@@ -1,4 +1,5 @@
 import { randomUUID, randomInt } from "node:crypto";
+import { preparedQuery } from "./db.js";
 import type { PoolClient } from "pg";
 import { z } from "zod";
 import { HttpError } from "./errors.js";
@@ -61,11 +62,11 @@ async function createInnings(
     runs: 0,
     balls: 0,
   }));
-  await client.query(
+  await preparedQuery(client,
     `INSERT INTO innings (match_id,id,fixture,batting_team,batters) VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING`,
     [match.id, id, fixture, team, JSON.stringify(batters)],
   );
-  await client.query(
+  await preparedQuery(client,
     `INSERT INTO prediction_targets VALUES ($1,$2,1,'open') ON CONFLICT DO NOTHING`,
     [match.id, id],
   );
@@ -77,29 +78,30 @@ async function settle(
   over: number,
 ) {
   const total = (
-    await client.query(
+    await preparedQuery(client,
       "SELECT SUM(batter_runs+extra_runs)::integer AS runs FROM deliveries WHERE match_id=$1 AND innings=$2 AND over_number=$3",
       [id, innings, over],
     )
   ).rows[0].runs;
   const picks = (
-    await client.query(
+    await preparedQuery(client,
       "SELECT id,bucket FROM predictions WHERE match_id=$1 AND innings=$2 AND over_number=$3",
       [id, innings, over],
     )
   ).rows;
   for (const pick of picks) {
-    await client.query(
+    await preparedQuery(client,
       "INSERT INTO prediction_results VALUES ($1,'settled',$2) ON CONFLICT DO NOTHING",
       [pick.id, pointsFor(pick.bucket, bucketFor(total))],
     );
   }
-  await client.query(
+  await preparedQuery(client,
     "UPDATE prediction_targets SET status='settled' WHERE match_id=$1 AND innings=$2 AND over_number=$3",
     [id, innings, over],
   );
 }
 const queues = new Map<string, Promise<unknown>>();
+const metadata = new Map<string, { refreshedAt: number; title: string; teams: string[]; rosters: string[][] }>();
 export function recordDelivery(
   id: string,
   outcome: Outcome,
@@ -124,15 +126,19 @@ async function commitDelivery(
 ): Promise<BallEvent> {
   outcomeSchema.parse(outcome);
   const result = await transaction(async (client) => {
-    const match = (
-      await client.query<MatchRow>(
-        "SELECT * FROM matches WHERE id=$1 FOR UPDATE",
+    const cached = metadata.get(id);
+    const freshMetadata = cached && Date.now() - cached.refreshedAt < 60000 ? cached : undefined;
+    const selected = (
+      await preparedQuery<MatchRow>(client,
+        freshMetadata ? "SELECT id,fixture,current_innings,last_seq FROM matches WHERE id=$1 FOR UPDATE" : "SELECT * FROM matches WHERE id=$1 FOR UPDATE",
         [id],
       )
     ).rows[0];
-    if (!match) throw new HttpError(404, "MATCH_NOT_FOUND", "Match not found.");
+    if (!selected) throw new HttpError(404, "MATCH_NOT_FOUND", "Match not found.");
+    const match: MatchRow = freshMetadata ? { ...freshMetadata, ...selected } : selected;
+    if (!freshMetadata) metadata.set(id, { refreshedAt: Date.now(), title: match.title, teams: match.teams, rosters: match.rosters });
     let innings = (
-      await client.query<InningsRow>(
+      await preparedQuery<InningsRow>(client,
         "SELECT * FROM innings WHERE match_id=$1 AND id=$2",
         [id, match.current_innings],
       )
@@ -148,7 +154,7 @@ async function commitDelivery(
         1 - innings.batting_team,
       );
       innings = (
-        await client.query<InningsRow>(
+        await preparedQuery<InningsRow>(client,
           "SELECT * FROM innings WHERE match_id=$1 AND id=$2",
           [id, match.current_innings],
         )
@@ -164,16 +170,17 @@ async function commitDelivery(
       );
     }
     const over = Math.floor(innings.legal_balls / 6) + 1;
-    await client.query(
+    await preparedQuery(client,
       "UPDATE prediction_targets SET status='locked' WHERE match_id=$1 AND innings=$2 AND over_number=$3 AND status='open'",
       [id, innings.id, over],
     );
     if (over < 4)
-      await client.query(
+      await preparedQuery(client,
         "INSERT INTO prediction_targets VALUES ($1,$2,$3,'open') ON CONFLICT DO NOTHING",
         [id, innings.id, over + 1],
       );
-    const batter = innings.batters[innings.striker];
+    const facedBatterIndex = innings.striker;
+    const batter = innings.batters[facedBatterIndex];
     const name = batter.name;
     const legal = outcome.extraType === null;
     const extraRuns = legal ? 0 : 1;
@@ -196,7 +203,7 @@ async function commitDelivery(
         innings.striker,
       ];
     const first = (
-      await client.query(
+      await preparedQuery(client,
         "SELECT runs FROM innings WHERE match_id=$1 AND fixture=$2 ORDER BY id LIMIT 1",
         [id, match.fixture],
       )
@@ -214,8 +221,8 @@ async function commitDelivery(
       else
         innings.result = `${match.teams[0]} win by ${first.runs - innings.runs} runs`;
     }
-    await client.query(
-      `UPDATE innings SET runs=$3,wickets=$4,legal_balls=$5,striker=$6,non_striker=$7,next_batter=$8,batters=$9,status=$10,result=$11 WHERE match_id=$1 AND id=$2`,
+    await preparedQuery(client,
+      `UPDATE innings SET runs=$3,wickets=$4,legal_balls=$5,striker=$6,non_striker=$7,next_batter=$8,batters=jsonb_set(batters,ARRAY[$12::text],$9::jsonb),status=$10,result=$11 WHERE match_id=$1 AND id=$2`,
       [
         id,
         innings.id,
@@ -225,13 +232,14 @@ async function commitDelivery(
         innings.striker,
         innings.non_striker,
         innings.next_batter,
-        JSON.stringify(innings.batters),
+        JSON.stringify(batter),
         innings.status,
         innings.result,
+        facedBatterIndex,
       ],
     );
     match.last_seq++;
-    await client.query(
+    await preparedQuery(client,
       "UPDATE matches SET fixture=$2,current_innings=$3,runs=$4,wickets=$5,legal_balls=$6,last_seq=$7 WHERE id=$1",
       [
         id,
@@ -244,7 +252,7 @@ async function commitDelivery(
       ],
     );
     // The snapshot is refreshed after settlement below, within this transaction.
-    await client.query(
+    await preparedQuery(client,
       `INSERT INTO deliveries (match_id,seq,innings,over_number,batter_id,batter_runs,extra_runs,extra_type,legal,wicket,snapshot) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'{}')`,
       [
         id,
@@ -261,18 +269,18 @@ async function commitDelivery(
     );
     if (completedOver) await settle(client, id, innings.id, over);
     if (completed) {
-      await client.query(
+      await preparedQuery(client,
         `INSERT INTO prediction_results SELECT p.id,'void',0 FROM predictions p JOIN prediction_targets t USING (match_id,innings,over_number)
         WHERE p.match_id=$1 AND p.innings=$2 AND t.status IN ('open','locked') ON CONFLICT DO NOTHING`,
         [id, innings.id],
       );
-      await client.query(
+      await preparedQuery(client,
         "UPDATE prediction_targets SET status='void' WHERE match_id=$1 AND innings=$2 AND status IN ('open','locked')",
         [id, innings.id],
       );
     }
-    const score = await matchState(id, client);
-    await client.query(
+    const score = await matchState(id, client, { match, innings, firstRuns: first.runs });
+    await preparedQuery(client,
       "UPDATE deliveries SET snapshot=$3 WHERE match_id=$1 AND seq=$2",
       [id, match.last_seq, JSON.stringify(score)],
     );
@@ -312,14 +320,14 @@ export async function placePick(
   bucket: Bucket,
 ) {
   return transaction(async (client) => {
-    const match = await client.query(
+    const match = await preparedQuery(client,
       "SELECT id FROM matches WHERE id=$1 FOR UPDATE",
       [id],
     );
     if (!match.rowCount)
       throw new HttpError(404, "MATCH_NOT_FOUND", "Match not found.");
     const target = (
-      await client.query(
+      await preparedQuery(client,
         "SELECT status FROM prediction_targets WHERE match_id=$1 AND innings=$2 AND over_number=$3",
         [id, innings, over],
       )
@@ -331,7 +339,7 @@ export async function placePick(
         "Voting has closed for that over.",
       );
     const pick = (
-      await client.query(
+      await preparedQuery(client,
         `INSERT INTO predictions VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING RETURNING id`,
         [randomUUID(), id, innings, over, userId, bucket],
       )

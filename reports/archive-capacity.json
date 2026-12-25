@@ -1,0 +1,68 @@
+{
+  "timestamp": "2026-12-25T17:58:35.112Z",
+  "sample": "Actual public completed fixture events, excluding latest two fixtures; database archive contains extra row metadata.",
+  "fixtures": [
+    {
+      "balls": 47,
+      "rawBytes": 67355,
+      "compressedBytes": 2444
+    },
+    {
+      "balls": 55,
+      "rawBytes": 78637,
+      "compressedBytes": 2697
+    },
+    {
+      "balls": 49,
+      "rawBytes": 67590,
+      "compressedBytes": 2420
+    },
+    {
+      "balls": 53,
+      "rawBytes": 74645,
+      "compressedBytes": 2608
+    },
+    {
+      "balls": 55,
+      "rawBytes": 77714,
+      "compressedBytes": 2583
+    },
+    {
+      "balls": 51,
+      "rawBytes": 73251,
+      "compressedBytes": 2587
+    },
+    {
+      "balls": 50,
+      "rawBytes": 72373,
+      "compressedBytes": 2625
+    },
+    {
+      "balls": 51,
+      "rawBytes": 71737,
+      "compressedBytes": 2487
+    },
+    {
+      "balls": 56,
+      "rawBytes": 81076,
+      "compressedBytes": 2767
+    },
+    {
+      "balls": 50,
+      "rawBytes": 71784,
+      "compressedBytes": 2637
+    },
+    {
+      "balls": 39,
+      "rawBytes": 56505,
+      "compressedBytes": 2195
+    },
+    {
+      "balls": 51,
+      "rawBytes": 70448,
+      "compressedBytes": 2438
+    }
+  ],
+  "averageCompressedBytesPerBall": 50.22734761120264,
+  "note": "Compression sample only. Does not include innings, indexes, prediction history or future users; not a total storage guarantee."
+}
