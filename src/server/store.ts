@@ -1,6 +1,7 @@
 import type { PoolClient } from "pg";
 import { pool } from "./db.js";
 import { HttpError } from "./errors.js";
+import { scorecardDetails, type ScoringDelivery } from "./scorecard.js";
 import type {
   Match,
   BallEvent,
@@ -80,6 +81,10 @@ export async function matchState(
       [id],
     )
   ).rows;
+  const deliveries = (await client.query<ScoringDelivery>(
+    "SELECT seq,over_number,batter_id,batter_runs,extra_runs,extra_type,legal,wicket FROM deliveries WHERE match_id=$1 AND innings=$2 AND seq<=$3 ORDER BY seq",
+    [id, innings.id, match.last_seq],
+  )).rows;
   return {
     id: match.id,
     title: match.title,
@@ -98,6 +103,7 @@ export async function matchState(
     nonStriker: innings.non_striker,
     batters: innings.batters,
     predictionTargets: targets,
+    details: scorecardDetails(deliveries, match.rosters[1 - innings.batting_team]),
   };
 }
 export async function balls(
@@ -111,6 +117,24 @@ export async function balls(
     `SELECT * FROM deliveries WHERE match_id=$1 AND seq>$2 AND seq<=$3 ORDER BY seq ${limit ? "LIMIT $4" : ""}`,
     limit ? [id, since, cutoff, limit] : [id, since, cutoff],
   );
+  // Upgrade old persisted snapshots at their own sequence, never with later facts.
+  const legacyInnings = [...new Set(rows.filter((row) => !row.snapshot.details).map((row) => row.innings))];
+  if (legacyInnings.length) {
+    const roster = (await client.query("SELECT rosters FROM matches WHERE id=$1", [id])).rows[0].rosters;
+    const history = (await client.query<ScoringDelivery & { innings: number }>(
+      "SELECT seq,innings,over_number,batter_id,batter_runs,extra_runs,extra_type,legal,wicket FROM deliveries WHERE match_id=$1 AND innings=ANY($2::int[]) AND seq<=$3 ORDER BY seq",
+      [id, legacyInnings, rows.at(-1)!.seq],
+    )).rows;
+    const byInnings = new Map<number, ScoringDelivery[]>();
+    for (const ball of history) {
+      if (!byInnings.has(ball.innings)) byInnings.set(ball.innings, []);
+      byInnings.get(ball.innings)!.push(ball);
+    }
+    for (const row of rows) {
+      if (!row.snapshot.details)
+        row.snapshot.details = scorecardDetails((byInnings.get(row.innings) || []).filter((ball) => ball.seq <= row.seq), roster[1 - row.snapshot.battingTeam]);
+    }
+  }
   return rows.map((row) => ({
     type: "ball",
     seq: row.seq,

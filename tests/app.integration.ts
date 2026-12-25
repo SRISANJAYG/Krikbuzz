@@ -261,6 +261,26 @@ test("pick and first delivery race follows commit order", async () => {
     "locked",
   );
 });
+
+test("live scorecard details and old replay snapshots use facts at each delivery", async () => {
+  await fixture("scorecard");
+  const first = await deliver("scorecard", { ...dot, batterRuns: 4 });
+  assert.equal(first.score.details?.boundaries["A. Rao"].fours, 1);
+  assert.deepEqual(first.score.details?.partnership, { runs: 4, balls: 1 });
+  assert.equal(first.score.details?.bowler.runs, 4);
+  await deliver("scorecard", { ...dot, wicket: true });
+  const third = await deliver("scorecard", { ...dot, batterRuns: 6 });
+  assert.equal(third.score.details?.bowler.wickets, 1);
+  assert.deepEqual(third.score.details?.partnership, { runs: 6, balls: 1 });
+  assert.equal(third.score.details?.lastWicket?.runs, 4);
+  assert.deepEqual(third.score, await matchState("scorecard"));
+  await pool.query("UPDATE deliveries SET snapshot=snapshot-'details' WHERE match_id='scorecard' AND seq<=2");
+  const replay = await balls("scorecard", 0);
+  assert.deepEqual(replay[0].score, first.score);
+  assert.equal(replay[0].score.details?.lastWicket, null);
+  assert.equal(replay[1].score.details?.bowler.runs, 4);
+  assert.deepEqual(replay[2].score, third.score);
+});
 test("partial overs void picks, chase and fixture rollover preserve monotonic sequences", async () => {
   await fixture("innings");
   await placePick("innings", user.id, 1, 1, "0-5");

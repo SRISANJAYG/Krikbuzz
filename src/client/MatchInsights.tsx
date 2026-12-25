@@ -20,9 +20,9 @@ export function MatchInsights({
       {latest ? (
         <>
           <div className="insights-heading">
-            <p className="eyebrow">INNINGS RECAP</p>
+            <p className="eyebrow">{score && latest.fixture !== score.fixture ? "PREVIOUS FIXTURE RECAP" : `${latest.innings % 2 ? "FIRST" : "SECOND"} INNINGS RECAP`}</p>
           <select className="recap-select" aria-label="Choose innings recap" value={latest.innings} onChange={(event) => setSelectedInnings(Number(event.target.value))}>
-            {summaries.map((summary) => <option key={summary.innings} value={summary.innings}>Fixture {summary.fixture} · Innings {summary.innings}</option>)}
+            {summaries.map((summary) => <option key={summary.innings} value={summary.innings}>Match {summary.fixture} · {summary.innings % 2 ? "1st" : "2nd"} innings</option>)}
           </select>
           </div>
           <div className="recap-score">
@@ -76,7 +76,7 @@ export function MatchInsights({
                     height: `${Math.max(6, (ball.batterRuns + ball.extraRuns) * 12)}px`,
                   }}
                 />
-                <small>#{ball.seq}</small>
+                <small>{Math.floor(ball.score.legalBalls / 6)}.{ball.score.legalBalls % 6}</small>
               </div>
             ))}
           </div>

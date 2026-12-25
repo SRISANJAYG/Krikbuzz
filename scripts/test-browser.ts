@@ -76,6 +76,33 @@ try {
   observations.push(
     "Persisted innings recaps display three stored highlights, and the selector switches between completed innings.",
   );
+  const scorecardCheck = await desktop.evaluate(() => {
+    const saved = JSON.parse(localStorage.getItem("krikbuzz:demo:v1")!);
+    const score = saved.score as Match;
+    const bowler = score.details!.bowler;
+    const values = [...document.querySelectorAll(".bowling-figures dd")].map((cell) => cell.textContent);
+    return {
+      actual: values,
+      expected: [`${Math.floor(bowler.legalBalls / 6)}.${bowler.legalBalls % 6}`, String(bowler.maidens), String(bowler.runs), String(bowler.wickets), bowler.legalBalls ? (bowler.runs * 6 / bowler.legalBalls).toFixed(2) : "—"],
+      name: document.querySelector(".bowler-name")!.textContent,
+      expectedName: bowler.name,
+      headings: [...document.querySelectorAll(".batters thead th")].map((cell) => cell.textContent),
+      recap: document.querySelector(".insights-heading .eyebrow")!.textContent,
+      expectedRecap: Number((document.querySelector(".recap-select") as HTMLSelectElement).selectedOptions[0].textContent!.match(/Match (\d+)/)![1]) !== score.fixture ? "PREVIOUS FIXTURE RECAP" : `${Number((document.querySelector(".recap-select") as HTMLSelectElement).value) % 2 ? "FIRST" : "SECOND"} INNINGS RECAP`,
+    };
+  });
+  assert.deepEqual(scorecardCheck.actual, scorecardCheck.expected);
+  assert.equal(scorecardCheck.name, scorecardCheck.expectedName);
+  assert.deepEqual(scorecardCheck.headings, ["Batter", "R", "B", "4s", "6s", "SR"]);
+  assert.equal(scorecardCheck.recap, scorecardCheck.expectedRecap);
+  assert.equal(await desktop.locator(".feed-sequence, .delivery-meta span, .live-label, .brand span").count(), 0);
+  assert.equal(await desktop.locator('.header-nav a[aria-current="location"]').innerText(), "Live match");
+  await desktop.getByRole("link", { name: "Fan zone", exact: true }).click();
+  await desktop.waitForFunction(() => document.querySelector('.header-nav a[aria-current="location"]')?.textContent === "Fan zone");
+  await desktop.getByRole("link", { name: "Live match", exact: true }).click();
+  await desktop.emulateMedia({ reducedMotion: "reduce" });
+  assert.equal(await desktop.locator(".connection i").evaluate((element) => getComputedStyle(element).animationName), "none");
+  observations.push("Bowling figures match the live score snapshot, batting columns include boundaries and strike rate, recap headings identify the fixture, navigation tracks its active link, raw feed IDs and duplicate Live badges are absent, and reduced motion disables the live pulse.");
   await desktop
     .getByRole("button", { name: "Key moments", exact: true })
     .click();
@@ -91,7 +118,7 @@ try {
     .getByRole("button", { name: "All deliveries", exact: true })
     .click();
   await desktop.locator(".over-heading").first().waitFor();
-  for (const width of [320, 390, 768]) {
+  for (const width of [320, 390, 768, 820, 1024, 1280]) {
     await mobile.setViewportSize({ width, height: 844 });
     assert(
       await mobile.evaluate(
@@ -99,6 +126,12 @@ try {
       ),
       `Page overflows at ${width}px`,
     );
+    const fits = await mobile.locator(".batters").evaluate((table) => {
+      const bounds = table.getBoundingClientRect();
+      const card = table.closest(".crease-card")!.getBoundingClientRect();
+      return bounds.left >= card.left && bounds.right <= card.right;
+    });
+    assert(fits, `Batting table is clipped at ${width}px`);
   }
   await mobile.setViewportSize({ width: 390, height: 844 });
   const textChecks = await mobile.evaluate(() => {
@@ -127,6 +160,25 @@ try {
     textChecks.every((check) => check.size >= 13 && check.contrast >= 4.5),
     JSON.stringify(textChecks),
   );
+  const contrastChecks = await desktop.evaluate(`(() => {
+    const luminance = (color) => color.map((value) => {
+      const channel = value / 255;
+      return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+    }).reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
+    const ratio = (a, b) => {
+      const values = [luminance(a), luminance(b)].sort((x, y) => y - x);
+      return (values[0] + 0.05) / (values[1] + 0.05);
+    };
+    return [".eyebrow", ".batters thead th", ".feed-legend", ".score-top", ".score-metrics span", ".score-context > span", ".ball-chip"].flatMap((selector) => [...document.querySelectorAll(selector)].map((element) => {
+      const style = getComputedStyle(element);
+      const text = style.color.match(/[\\d.]+/g).slice(0, 3).map(Number);
+      const hero = element.closest(".scoreboard");
+      const background = element.matches(".ball-chip") ? style.backgroundColor.match(/[\\d.]+/g).slice(0, 3).map(Number) : hero ? [101, 65, 141] : [255, 255, 255];
+      return { selector, ratio: ratio(text, background) };
+    }));
+  })()`) as { selector: string; ratio: number }[];
+  assert(contrastChecks.every((check) => check.ratio >= 4.5), JSON.stringify(contrastChecks));
+  observations.push(`Muted labels and ball chips pass 4.5:1 text contrast, including hero labels against the lightest gradient endpoint. Minimum measured ratio ${Math.min(...contrastChecks.map((check) => check.ratio)).toFixed(2)}:1. Batting tables fit all six tested responsive widths.`);
   observations.push(
     "Over grouping and key-moment filters work. Layouts fit 320px, 390px, 768px, and desktop widths. Feed and recap text are at least 13px with contrast above 4.5:1 on white.",
   );

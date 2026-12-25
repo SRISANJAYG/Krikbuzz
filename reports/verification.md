@@ -6,9 +6,9 @@ Verified on 25 December 2026 using Windows, Node.js 24.10.0, PostgreSQL 17 in Do
 | --- | --- |
 | `npm.cmd run env:init` | Preserves the existing environment. A new setup generates a random signing secret. |
 | `npm.cmd run db:migrate` twice | Both application migrations applied successfully. Repeating the command succeeds. |
-| `npm.cmd test` | Nine checks pass, including Groq key separation, legacy and custom compatibility, real request shape with a test transport, background budget isolation, concurrent request caps, and Retry-After recovery. |
+| `npm.cmd test` | Eleven checks pass, including scorecard boundaries, partnerships, bowling rotation, maidens and extras, plus provider configuration, budgets, and recovery. |
 | `npm.cmd run test:db` | Isolated schema, repeated migrations, demo seeding, and repeated admin provisioning pass. |
-| `npm.cmd run test:integration` | Fourteen checks pass for the existing contract, summaries with ties and partial overs, persisted fallback, and atomic outbox rollback. |
+| `npm.cmd run test:integration` | Fifteen checks pass, including live scorecard figures and sequence-bounded upgrades of legacy replay snapshots, the existing contract, summaries, fallbacks, and atomic outbox rollback. |
 | `npm.cmd run build` | Strict TypeScript checking and Vite production compilation pass. |
 | `npm.cmd run dev` | Vite page, API proxy, and WebSocket proxy pass at port 5173. |
 | `npm.cmd run test:browser` | Two Chrome contexts pass the recorded walkthrough. Desktop and phone layouts have no horizontal page overflow. No page JavaScript errors. |
@@ -22,7 +22,9 @@ Verified on 25 December 2026 using Windows, Node.js 24.10.0, PostgreSQL 17 in Do
 
 The browser walkthrough verifies a real signup, prediction submission and award, and an Ask answer checked against batter runs at its stated bound. It reloads a phone-sized browser offline and compares its recovered score against a continuously connected desktop browser. The refined lavender design uses larger reading text and score typography, a stronger contrast hierarchy, and deliveries grouped by over with an all-deliveries/key-moments filter. Checks cover 320px, 390px, 768px, and desktop widths. Feed and recap copy is at least 13px with tested contrast above 4.5:1 against white. Screenshots disable transitions so they capture the selected tab's final state. See [browser.json](browser.json), [desktop.png](desktop.png), and [mobile.png](mobile.png).
 
-The latest 50-client run used shared sequences 1147–1158 and 597 live samples. Local latency was p50 1.3108 ms, p95 2.9101 ms, p99 3.1134 ms, and maximum 3.4693 ms. Simulator intervals ranged from 2040.53 to 2099.00 ms. Reconnect catch-up took 23 ms. Timing uses the shared monotonic clock on one Windows host in the default single-process mode. An earlier wall-clock run was invalidated by a negative timing sample. See [ws-local.json](ws-local.json).
+The latest 50-client run used shared sequences 4793–4804 and 597 live samples. Local latency was p50 0.6135 ms, p95 1.1073 ms, p99 1.2475 ms, and maximum 1.33 ms. Simulator intervals ranged from 2024.90 to 2040.49 ms. Reconnect catch-up took 16 ms. Timing uses the shared monotonic clock on one Windows host in the default single-process mode. An earlier wall-clock run was invalidated by a negative timing sample. See [ws-local.json](ws-local.json).
+
+The scorecard review adds current bowling O/M/R/W/Econ, batter 4s/6s/SR, partnership runs/balls, and last-wicket context. The simulator assigns a deterministic bowler per over from the final five fielders; this same assignment is inferred for pre-existing deliveries. No migration is needed. White-card labels and hero labels/chips pass 4.5:1 text contrast, with a measured minimum of 6.03:1 in the expanded audit. Browser checks verify live bowling figures against the saved match snapshot, previous-fixture recap headings, active navigation, reduced-motion behavior, and absence of duplicate Live badges and visible event IDs in the feed. Batting tables fit 320px, 390px, 768px, 820px, 1024px, and 1280px widths; desktop also runs at 1440px. Prior production-image, Redis, and hosted-provider reports predate this UI patch and were not rerun for it.
 
 The production container restart retained the user session and prediction, resumed its sequence, retained every prior delivery, and returned a score matching its stored delivery snapshot. See [container.json](container.json).
 

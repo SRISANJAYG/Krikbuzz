@@ -88,7 +88,7 @@ Recorded evidence is in [reports/verification.md](reports/verification.md), with
 
 ## Reviewer walkthrough
 
-1. Open the page in two browsers and watch the score and the applied sequence in Ball Feed.
+1. Open the page in two browsers and watch the score, partnership, current bowling figures, and Ball Feed. Delivery sequences remain internal to replay and recovery.
 2. Sign up in one browser and open Predict. Pick a run bucket for an open target. It locks at the first delivery, including a wide or no-ball.
 3. Leave the second browser offline for several deliveries, reload it, then restore connectivity. Its saved score and cursor recover from PostgreSQL replay.
 4. After the predicted over completes, check the points in Your picks and Leaderboard. A correct bucket earns 10 points, an adjacent one earns 3, and the other earns 0. An innings ending mid-over voids that over's picks.
@@ -137,6 +137,10 @@ The Redis check creates a temporary database and starts two real app processes w
 To return to the default local server, stop the scaling containers with `docker compose -f compose.yaml -f compose.redis.yaml --profile app stop app app2`, leave `REDIS_URL` empty, and run `npm.cmd start`.
 
 ## Design and capacity
+
+The scorecard includes batter fours, sixes, strike rate, partnership runs and legal balls, the last wicket, and current bowling figures. The exhibition assigns the final five players in the fielding roster to a fixed one-over rotation. Existing history uses that same inferred rotation; those older deliveries did not record a bowler. Figures come from the delivery ledger at the snapshot's sequence, so replay never uses later wickets or runs. Wides and no-balls count against the bowler, byes do not, and only completed scoreless overs count as maidens. This is simulated match data.
+
+The interface identifies recaps from previous fixtures, uses one connection-status pill with a reduced-motion-safe pulse, and marks the selected navigation link. Fours, sixes, and wickets share teal, gold, and rose colors across the score strip and feed, with text labels retained. Contrast checks cover muted labels, scorecard headers, hero labels, and delivery chips. Browser checks include 320px, 390px, 768px, 820px, 1024px, 1280px, and 1440px layouts.
 
 PostgreSQL owns delivery order, scoring, prediction locks, and one-time results. Each delivery commits its score snapshot and prediction changes in one transaction. A serialized application queue keeps post-commit publication in the same order. API reads use consistent snapshots, and leaderboard points and watermark come from one database statement.
 

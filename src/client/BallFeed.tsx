@@ -7,6 +7,13 @@ export function deliveryMark(ball: BallEvent) {
   if (ball.extraType === "no-ball") return "Nb";
   return String(ball.batterRuns);
 }
+export function deliveryClass(ball: BallEvent) {
+  if (ball.wicket) return "wicket";
+  if (ball.extraType) return "extra";
+  if (ball.batterRuns === 6) return "six";
+  if (ball.batterRuns === 4) return "four";
+  return "ordinary";
+}
 function deliveryTitle(ball: BallEvent) {
   if (ball.wicket) return "Wicket";
   if (ball.extraType === "wide") return "Wide";
@@ -45,7 +52,6 @@ export function BallFeed({
     <>
       <div className="feed-heading">
         <h2>Ball by ball</h2>
-        <span className="feed-sequence">Applied #{sequence}</span>
       </div>
       <div className="feed-toolbar" role="group" aria-label="Delivery filters">
         <button
@@ -58,7 +64,7 @@ export function BallFeed({
           Key moments
         </button>
         <span className="feed-legend">
-          <i /> Boundaries <i className="legend-wicket" /> Wickets
+          <i /> Fours <i className="legend-six" /> Sixes <i className="legend-wicket" /> Wickets
         </span>
       </div>
       {!visible.length && (
@@ -78,12 +84,12 @@ export function BallFeed({
           <section
             className="over-group"
             key={`${latest.innings}:${latest.over}`}
-            aria-label={`Innings ${latest.innings} over ${latest.over}`}
+            aria-label={`${latest.score.battingTeam === 0 ? "First" : "Second"} innings over ${latest.over}`}
           >
             <div className="over-heading">
               <span>
                 Over {latest.over}
-                <small>Innings {latest.innings}</small>
+                <small>{latest.score.battingTeam === 0 ? "1st" : "2nd"} innings · Match {latest.score.fixture}</small>
               </span>
               <strong>
                 {latest.score.runs}/{latest.score.wickets}
@@ -100,10 +106,9 @@ export function BallFeed({
                       {Math.floor(ball.score.legalBalls / 6)}.
                       {ball.score.legalBalls % 6}
                     </strong>
-                    <span>#{ball.seq}</span>
                   </div>
                   <span
-                    className={`delivery-mark ${ball.wicket ? "wicket" : ball.batterRuns >= 4 ? "boundary" : ""}`}
+                    className={`delivery-mark ${deliveryClass(ball)}`}
                   >
                     {deliveryMark(ball)}
                   </span>

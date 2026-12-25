@@ -67,7 +67,7 @@ Add supporting reads as needed for saved picks, recent chat, and commentary reco
 
 ## 5. Match page
 
-- Build an original, mobile-first Krikbuzz Live interface. Prioritize team names, score, overs, run rate, fixture context, latest delivery, and connection state. Show the latest applied sequence for the walkthrough.
+- Build an original, mobile-first Krikbuzz Live interface. Prioritize team names, score, overs, run rate, fixture context, latest delivery, and connection state. Keep delivery sequences internal to recovery; the user's later UI review supersedes the earlier visible-sequence walkthrough requirement.
 - Connect Ball Feed, Predict, Leaderboard, Chat, and Ask to the real backend. Keep public features usable as a guest. Provide inline signup and login and preserve the selected view. Show prediction targets and open, accepted, locked, settled, or void status. Restore recorded picks after reload or sign-in on another device and show clear feedback if voting closes during submission.
 - Cover loading, empty, error, and reconnecting states. Check keyboard operation, visible focus, input labels, tap targets, contrast, and accessible announcements for significant changes. Verify both phone and desktop layouts against the running app.
 
@@ -91,8 +91,8 @@ Verify the documented flow from a clean checkout or equivalent isolated setup. R
 
 | Item | Current record |
 | --- | --- |
-| Latest verified build and test commands | Build, nine unit checks, fourteen integration checks, browser walkthrough, and Redis regression checks pass. Real-key provider verification and normal-preview checks pass. Previous database, 50-client, and production scaling evidence remains in reports. |
-| Local preview and 50-client measurements | http://localhost:3001. The recorded 50-client range contains 12 deliveries per client and 597 live samples. p50 1.3108 ms, p95 2.9101 ms, p99 3.1134 ms, max 3.4693 ms. Zero gaps, duplicates, or reorders. Reconnect catch-up 23 ms. Shared monotonic timing on one Windows host. See reports/ws-local.json. |
+| Latest verified build and test commands | Build, eleven unit checks, fifteen integration checks, and the expanded browser walkthrough pass. Scorecard checks cover extras, maidens, partnerships, and legacy snapshots. Earlier Redis, real-key provider, database, and production scaling evidence remains in reports. |
+| Local preview and 50-client measurements | http://localhost:3001. The recorded 50-client range contains 12 deliveries per client and 597 live samples. p50 0.6135 ms, p95 1.1073 ms, p99 1.2475 ms, max 1.33 ms. Zero gaps, duplicates, or reorders. Reconnect catch-up 16 ms. Shared monotonic timing on one Windows host. See reports/ws-local.json. |
 | Hosted provider checks and reviewer URL | Groq real-key checks pass in an isolated database and on the running preview. The API key is excluded from Git, frontend artifacts, and public responses. Public hosting, HTTPS/WSS, and hosted latency remain unverified. |
 | Credential replacement | Replacement Groq key selected from the ignored .env file. All live-provider checks pass again. Previous-key revocation remains unverified. |
 | Next action | Keep deployment last, as requested. The user should revoke the older exposed key in the provider console. Complete any remaining sustained-load checks before public deployment and hosted verification. |
@@ -104,3 +104,10 @@ Use the shared plan during implementation and verification in one builder thread
 1. Completed the asynchronous three-highlight summary, with persisted facts, ties, partial-over labels, deterministic fallback, and a recap selector.
 2. Completed the two-instance Redis profile. PostgreSQL elects one simulator and relay. Transactional outbox events fan out through Redis, subscribers deduplicate retries, and rolling quotas are shared atomically. Redis interruption, reconnect convergence, cross-node chat and standings, and leader failover are verified.
 3. Consider offline scorecards, voice Ask, and wicket push after the required demo is stable. Mark cached public scorecards as stale when offline.
+
+## Scorecard and UI review completion
+
+- Added batter boundaries and strike rate, partnership runs/balls, current bowler O/M/R/W/Econ, and the last wicket in the hero card. The simulator uses a deterministic bowling rotation. Historical bowler assignment is inferred using that rule; old snapshots are enriched only from deliveries at or before their own sequence.
+- Darkened muted labels, brightened hero text and ordinary ball pills, and added matching teal/gold/rose outcomes to both ball displays. Recap headings identify previous fixtures. Removed visible feed event IDs and duplicate Live indicators, added the active navigation state, over separators, and row hover feedback. Reduced motion disables the status pulse.
+- Verified live figures, text contrast, navigation, reduced motion, responsive batting tables, replay, predictions, and grounded Ask in Chrome. Saved final screenshots and checks in reports/browser.json, reports/desktop.png, and reports/mobile.png.
+- Deployment remains last. Public HTTPS/WSS, hosted latency, sustained free-tier capacity, and old-key revocation remain unverified. The current UI work does not require a new key or a database migration.

@@ -27,6 +27,14 @@ export interface Match {
   nonStriker: number;
   batters: Batter[];
   predictionTargets: Target[];
+  details?: ScorecardDetails;
+}
+
+export interface ScorecardDetails {
+  boundaries: Record<string, { fours: number; sixes: number }>;
+  partnership: { runs: number; balls: number };
+  bowler: { name: string; legalBalls: number; maidens: number; runs: number; wickets: number };
+  lastWicket: { name: string; runs: number; teamRuns: number; wicket: number; legalBalls: number } | null;
 }
 
 export interface BallEvent {

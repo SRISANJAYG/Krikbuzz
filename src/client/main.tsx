@@ -3,7 +3,8 @@ import { createRoot } from "react-dom/client";
 import type { Match, User, Pick, Bucket } from "../shared/types";
 import { api, ApiError, useMatch } from "./useMatch";
 import { MatchInsights } from "./MatchInsights";
-import { BallFeed, deliveryMark } from "./BallFeed";
+import { BallFeed, deliveryMark, deliveryClass } from "./BallFeed";
+import { AtCrease } from "./AtCrease";
 import "@fontsource/dm-sans/latin-400.css";
 import "@fontsource/dm-sans/latin-500.css";
 import "@fontsource/dm-sans/latin-600.css";
@@ -331,18 +332,21 @@ function App() {
       setBusy(false);
     }
   }
-  const currentBatters = score
-    ? [score.striker, score.nonStriker].map((index) => score.batters[index])
-    : [];
+  const [navSection, setNavSection] = useState(window.location.hash || "#live-score");
+  useEffect(() => {
+    const update = () => setNavSection(window.location.hash || "#live-score");
+    window.addEventListener("hashchange", update);
+    return () => window.removeEventListener("hashchange", update);
+  }, []);
   return (
     <>
       <header className="site-header">
         <a className="brand" href="/" aria-label="Krikbuzz Live home">
-          krikbuzz<span>LIVE</span>
+          krikbuzz
         </a>
         <nav className="header-nav" aria-label="Main navigation">
-          <a href="#live-score">Live match</a>
-          <a href="#match-views">Fan zone</a>
+          <a href="#live-score" aria-current={navSection === "#live-score" ? "location" : undefined}>Live match</a>
+          <a href="#match-views" aria-current={navSection === "#match-views" ? "location" : undefined}>Fan zone</a>
         </nav>
         <div className="header-right">
           {session ? (
@@ -408,13 +412,10 @@ function App() {
               aria-label="Live score"
             >
               <div className="score-top">
-                <span className="live-label">
-                  <i />
-                  LIVE SIMULATION
-                </span>
+                <span className="simulation-label">EXHIBITION MATCH</span>
                 <span>
                   4 overs per innings <span className="separator">/</span>{" "}
-                  Fixture {score.fixture}
+                  Match {score.fixture}
                 </span>
               </div>
               <div className="score-body">
@@ -436,6 +437,13 @@ function App() {
                   <p className="opponent">
                     vs <strong>{score.teams[1 - score.battingTeam]}</strong>
                   </p>
+                </div>
+                <div className="score-context">
+                  <span>LAST WICKET</span>
+                  {score.details?.lastWicket ? <>
+                    <strong>{score.details.lastWicket.name} <small>{score.details.lastWicket.runs}</small></strong>
+                    <p>{score.details.lastWicket.teamRuns}/{score.details.lastWicket.wicket} · {overs(score.details.lastWicket.legalBalls)} ov</p>
+                  </> : <><strong>{score.details ? "No wickets yet" : "Updating…"}</strong><p>{score.details ? "Opening stand" : "Reading the scorecard"}</p></>}
                 </div>
                 <div className="score-metrics">
                   <div>
@@ -472,7 +480,7 @@ function App() {
                     .map((ball) => (
                       <span
                         key={ball.seq}
-                        className={`ball-chip ${ball.wicket ? "wicket" : ball.batterRuns >= 4 ? "boundary" : ""}`}
+                        className={`ball-chip ${deliveryClass(ball)}`}
                       >
                         {deliveryMark(ball)}
                       </span>
@@ -707,45 +715,7 @@ function App() {
             </div>
           </section>
           <aside>
-            <section className="side-card">
-              <p className="eyebrow">AT THE CREASE</p>
-              <h2>The partnership</h2>
-              {score ? (
-                <>
-                  <table className="batters">
-                    <thead>
-                      <tr>
-                        <th>Batter</th>
-                        <th>R</th>
-                        <th>B</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {currentBatters.map((batter, index) => (
-                        <tr key={index}>
-                          <td>
-                            {batter?.name}
-                            {index === 0 && (
-                              <span className="striker" aria-label="On strike">
-                                {" "}
-                                ●
-                              </span>
-                            )}
-                          </td>
-                          <td>{batter?.runs}</td>
-                          <td>{batter?.balls}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                  <p className="small muted">
-                    {score.completed ? "Innings complete" : "● On strike"}
-                  </p>
-                </>
-              ) : (
-                <p className="muted">Waiting for the scorecard…</p>
-              )}
-            </section>
+            <AtCrease score={score} />
             <section className="side-card predict-card">
               <span className="mini-icon" aria-hidden="true">
                 ↗
