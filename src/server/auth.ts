@@ -6,7 +6,7 @@ import type { Request } from "express";
 import { z } from "zod";
 import { pool } from "./db.js";
 import { HttpError } from "./errors.js";
-import { RollingLimiter } from "./limit.js";
+import { rateLimit } from "./limit.js";
 import type { User } from "../shared/types.js";
 
 const email = z
@@ -18,7 +18,7 @@ const signup = login.extend({
   password: z.string().min(8).max(128),
   name: z.string().trim().min(2).max(60),
 });
-const limiter = new RollingLimiter(20, 60000);
+const limiter = rateLimit("auth", 20, 60000);
 function secret() {
   const value = process.env.JWT_SECRET;
   if (!value || value.length < 32)
@@ -69,8 +69,8 @@ export async function authenticate(request: Request): Promise<User> {
   return rows[0];
 }
 export const authRouter = Router();
-authRouter.use((request, _response, next) => {
-  limiter.reserve(request.ip || "unknown");
+authRouter.use(async (request, _response, next) => {
+  await limiter.reserve(request.ip || "unknown");
   next();
 });
 authRouter.post("/signup", async (request, response) => {

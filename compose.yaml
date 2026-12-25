@@ -10,6 +10,7 @@ services:
       AI_BASE_URL: ${AI_BASE_URL:-https://api.openai.com/v1}
       AI_API_KEY: ${AI_API_KEY:-}
       AI_MODEL: ${AI_MODEL:-}
+      REDIS_NAMESPACE: ${REDIS_NAMESPACE:-krikbuzz}
     ports:
       - "127.0.0.1:3002:3001"
     depends_on:

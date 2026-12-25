@@ -74,10 +74,22 @@ export interface Pick extends Target {
   bucket: Bucket;
   points: number | null;
 }
+export interface InningsSummary {
+  type: "summary";
+  innings: number;
+  fixture: number;
+  team: string;
+  runs: number;
+  wickets: number;
+  legalBalls: number;
+  highlights: string[];
+  source: "hosted" | "fallback";
+}
 export type SocketEvent =
   | BallEvent
   | Leaderboard
   | ChatMessage
+  | InningsSummary
   | { type: "commentary"; seq: number; text: string }
   | { type: "history"; messages: ChatMessage[] }
   | { type: "watermark"; seq: number }

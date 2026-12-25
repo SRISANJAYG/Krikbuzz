@@ -1,6 +1,6 @@
 # Krikbuzz Live
 
-A live cricket match centre with automatic two-innings exhibitions, delivery replay, over predictions, rankings, moderated chat, and questions grounded in stored match facts. The interface works on phones and desktops.
+A live cricket match centre with automatic two-innings exhibitions, delivery replay, over predictions, rankings, moderated chat, innings recaps, and questions grounded in stored match facts. The lavender interface pairs a deep-purple live score with a recap card, a match-details column, and the fan views. Fonts are bundled locally, and the layout adapts to phones and desktops.
 
 The app is running locally at http://localhost:3001. Hosted commentary and moderation require provider settings. Commentary and supported Ask questions have factual fallbacks. Chat returns 503 until moderation is available.
 
@@ -25,7 +25,7 @@ npm.cmd run build
 npm.cmd start
 ```
 
-Open http://localhost:3001. Run one application server per database. A database advisory lock enforces simulator ownership. Stop the current server before switching between development, production, and the container profile.
+Open http://localhost:3001. The default mode runs one application server per database. With Redis configured, multiple instances share one elected simulator and outbox relay. Stop the current server before switching between development, production, and the container profile.
 
 Migrations are atomic and serialized by an advisory lock. Applied filenames are stored in `schema_migrations`. The seed is an exhibition between Coastal XI and Metro XI with fixed original rosters. Fixtures repeat, with sequences and innings IDs increasing across fixture boundaries.
 
@@ -41,6 +41,10 @@ Configure a hosted provider through `AI_BASE_URL`, `AI_API_KEY`, and `AI_MODEL`.
 
 Commentary asks the model for a validated style choice and fills names and numbers from the committed delivery. A bounded background worker persists each result and recovers unfinished work after restart. Provider failures use a factual template. Ask captures a sequence bound, classifies an allowed intent, calculates facts at that bound, and renders server-owned wording. Supported questions have deterministic classification during outages.
 
+The summary worker produces three highlights for each completed innings, covering score, leading batter or tied leaders, and highest-scoring over or tied overs. It labels unfinished overs and includes extras in over totals. Hosted AI can arrange the three factual highlights. Invalid or unavailable model responses use the deterministic ordering. Recaps are persisted, broadcast, recovered on reconnect, and available through `/api/matches/:id/summaries`. The recap selector shows the latest four innings.
+
+Run `npm.cmd run verify:ai` after supplying provider settings. It checks respectful and blocked chat, commentary style validation, summary ordering, and a grounded Ask answer through the configured endpoint. Results are written to `reports/hosted-ai.json`. The current recorded status is blocked because credentials are absent.
+
 Chat reserves a slot before moderation and allows five attempts per rolling ten seconds per account. Blocked content returns 422. Provider failures or invalid moderation return 503 and publish no message. The local runtime uses the hosted adapter. Integration checks inject a stub directly into the app instance.
 
 ## Verification
@@ -54,7 +58,7 @@ npm.cmd run test:ws -- --clients 50
 npm.cmd run test:browser
 ```
 
-Database checks create and remove isolated databases using the configured PostgreSQL account, which needs permission to create databases. The contract suite covers auth and roles, extras, strike changes, wickets, chase and fixture rollover, prediction races and awards, replay races, moderation and concurrent limits, pending commentary, and grounded Ask answers.
+Database checks create and remove isolated databases using the configured PostgreSQL account, which needs permission to create databases. Fourteen integration checks cover auth and roles, extras, strike changes, wickets, chase and fixture rollover, prediction races and awards, replay races, moderation and concurrent limits, pending commentary, grounded Ask, tied summary highlights, and atomic outbox rollback.
 
 The WebSocket script uses the running simulator. It measures 12 deliveries for each of 50 clients and disconnects one client for three deliveries before replaying its missed range. Live timing uses `process.hrtime.bigint()` at server broadcast and client receipt on the same host. Replayed deliveries are checked for completeness and excluded from live latency. The script fails on ordering errors, gaps, duplicates, latency of 1 second or more, or cadence above 3 seconds. This timing mode requires the same host. A remote deployment needs a measured clock offset and uncertainty or a separate conservative bound before claiming hosted latency.
 
@@ -89,12 +93,35 @@ Route HTTP and WebSocket traffic to the same process. Terminate TLS at the platf
 
 No compatible hosting account is connected for this workspace, so a public reviewer URL, HTTPS/WSS smoke check, and hosted latency measurement remain open. Provider credentials are also absent, so real hosted moderation and model calls remain unverified.
 
+## Redis scaling profile
+
+The additional Compose file runs Redis and two app instances at http://localhost:3002 and http://localhost:3003. Stop the native server first, then use the following commands.
+
+```powershell
+docker compose -f compose.yaml -f compose.redis.yaml --profile app build app app2
+docker compose -f compose.yaml -f compose.redis.yaml --profile app run --rm app npm run db:migrate
+docker compose -f compose.yaml -f compose.redis.yaml --profile app up -d --wait app app2
+```
+
+Both instances use shared PostgreSQL and Redis. A PostgreSQL advisory lock elects one simulator, commentary/summary worker owner, and ordered outbox relay. Followers retry leadership acquisition and take over when the owner exits. Committed delivery, commentary, chat, leaderboard, and summary changes enqueue their events in the same transaction. The relay publishes pending rows in ID order and marks them delivered afterward. Subscribers deduplicate repeated envelope IDs. Redis interruption leaves pending events in PostgreSQL and forces socket clients to recover their balls, chat history, standings, commentary, and recaps from durable state. Auth, Ask, and chat limits use atomic Redis rolling windows across instances, and quota-dependent writes return 503 while Redis is unavailable.
+
+For native processes, set `REDIS_URL=redis://127.0.0.1:56379` after starting the Compose Redis service. Use a unique `REDIS_NAMESPACE` for each deployment sharing that Redis service. Every instance serving a database must use the same Redis settings and namespace. The default namespace is `krikbuzz`.
+
+```powershell
+docker compose -f compose.yaml -f compose.redis.yaml up -d --wait redis
+npm.cmd run test:redis
+```
+
+The Redis check creates a temporary database and starts two real app processes with an explicitly local HTTP provider test double. It verifies cross-node scores, standings, chat, shared limits, duplicate outbox delivery, Redis stop/start recovery, and leader failover. It stops and restarts only the project's `krikbuzz-redis-1` container. Set `REDIS_TEST_URL` and `REDIS_TEST_CONTAINER` to test another dedicated Redis service. See `reports/redis.json` and `reports/redis-containers.json` for the verified native-process and production-container runs.
+
+To return to the default local server, stop the scaling containers with `docker compose -f compose.yaml -f compose.redis.yaml --profile app stop app app2`, leave `REDIS_URL` empty, and run `npm.cmd start`.
+
 ## Design and capacity
 
 PostgreSQL owns delivery order, scoring, prediction locks, and one-time results. Each delivery commits its score snapshot and prediction changes in one transaction. A serialized application queue keeps post-commit publication in the same order. API reads use consistent snapshots, and leaderboard points and watermark come from one database statement.
 
 Sockets subscribe before replay reads, buffer arrivals, replay in bounded batches, and deduplicate against the replay cutoff. Heartbeats and bounded queues disconnect stalled clients. A shared database watermark every five seconds lets clients discover a committed delivery whose publication was interrupted, including the last delivery before a pause. Client state saves the score, feed tail, and contiguous sequence together. Chat merges persisted message IDs and commentary merges by delivery sequence.
 
-At 100,000 fans, connection memory, TLS/proxy limits, and outbound fan-out would need capacity measurements. Reconnect bursts would also amplify replay reads. The required REST replay route returns complete history, so its response size grows over time. Production scaling would need an archival strategy or additional paginated reads while retaining that contract. Provider concurrency is bounded to four calls, with at most two commentary jobs in flight. Auth and Ask quotas are per IP and chat quotas are per account within the single process.
+At 100,000 fans, connection memory, TLS/proxy limits, and outbound fan-out would need capacity measurements. Reconnect bursts would also amplify replay reads. The required REST replay route returns complete history, so its response size grows over time. Production scaling would need an archival strategy or additional paginated reads while retaining that contract. Provider concurrency is bounded to four calls per process, with at most two commentary and two summary jobs in flight on the worker owner. Auth and Ask quotas are per IP and chat quotas are per account. Those quotas are shared through Redis in the scaling profile.
 
-The shared plan lists optional innings summaries, a Redis/outbox profile for multiple app instances, and later offline, voice, and push features. These extensions remain outside the completed single-process core release.
+Innings summaries and the Redis/outbox profile are implemented and verified. Offline scorecards, voice, and push remain later bonus features in the shared plan.

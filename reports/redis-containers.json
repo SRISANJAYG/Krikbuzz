@@ -1,0 +1,15 @@
+{
+  "timestamp": "2026-12-25T09:08:49.742Z",
+  "passed": true,
+  "urls": [
+    "http://localhost:3002",
+    "http://localhost:3003"
+  ],
+  "firstSequence": 1234,
+  "lastSequence": 1239,
+  "checks": [
+    "Both production containers serve the lavender interface",
+    "Both sockets receive six matching ordered delivery snapshots",
+    "Persisted innings summaries are available from the second instance"
+  ]
+}

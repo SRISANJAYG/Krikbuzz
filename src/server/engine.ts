@@ -10,6 +10,7 @@ import {
   type MatchRow,
 } from "./store.js";
 import type { BallEvent, Bucket, SocketEvent } from "../shared/types.js";
+import { enqueueEvent } from "./events.js";
 
 export type Publish = (match: string, event: SocketEvent) => void;
 export const outcomeSchema = z
@@ -288,11 +289,11 @@ async function commitDelivery(
       score,
       commentary: null,
     };
-    return {
-      ball,
-      standings:
-        completedOver || completed ? await leaderboard(id, client) : null,
-    };
+    const standings =
+      completedOver || completed ? await leaderboard(id, client) : null;
+    await enqueueEvent(client, id, ball);
+    if (standings) await enqueueEvent(client, id, standings);
+    return { ball, standings };
   });
   publish(id, {
     ...result.ball,

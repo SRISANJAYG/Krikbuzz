@@ -4,20 +4,32 @@ import { pool } from "./db.js";
 import { z, ZodError } from "zod";
 import { authRouter, authenticate } from "./auth.js";
 import { HttpError } from "./errors.js";
-import { RollingLimiter } from "./limit.js";
-import { balls, matchState, leaderboard, chatHistory } from "./store.js";
+import { rateLimit } from "./limit.js";
+import {
+  balls,
+  matchState,
+  leaderboard,
+  chatHistory,
+  transaction,
+} from "./store.js";
+import { enqueueEvent } from "./events.js";
 import { cursor, publish } from "./socket.js";
 import { recordDelivery, randomOutcome, placePick } from "./engine.js";
 import { AiService } from "./ai.js";
 
 export function createApp(ai = new AiService()) {
   const app = express();
-  const chatLimit = new RollingLimiter(5, 10000);
-  const askLimit = new RollingLimiter(20, 60000);
+  const chatLimit = rateLimit("chat", 5, 10000);
+  const askLimit = rateLimit("ask", 20, 60000);
   app.disable("x-powered-by");
   app.set(
     "trust proxy",
-    z.coerce.number().int().min(0).max(5).parse(process.env.TRUST_PROXY_HOPS || "0"),
+    z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(5)
+      .parse(process.env.TRUST_PROXY_HOPS || "0"),
   );
   app.use(express.json({ limit: "16kb" }));
   app.get("/api/health", (_request, response) => {
@@ -47,6 +59,14 @@ export function createApp(ai = new AiService()) {
   app.get("/api/matches/:id/chat", async (request, response) => {
     await matchState(request.params.id);
     response.json({ messages: await chatHistory(request.params.id) });
+  });
+  app.get("/api/matches/:id/summaries", async (request, response) => {
+    await matchState(request.params.id);
+    const { rows } = await pool.query(
+      "SELECT summary FROM innings WHERE match_id=$1 AND summary IS NOT NULL ORDER BY id DESC LIMIT 4",
+      [request.params.id],
+    );
+    response.json({ summaries: rows.map((row) => row.summary) });
   });
   app.get("/api/matches/:id/predictions", async (request, response) => {
     const user = await authenticate(request);
@@ -93,24 +113,31 @@ export function createApp(ai = new AiService()) {
     const { text } = z
       .object({ text: z.string().trim().min(1).max(500) })
       .parse(request.body);
-    chatLimit.reserve(user.id);
+    await chatLimit.reserve(user.id);
     await matchState(request.params.id);
     await ai.moderate(text);
-    const { rows } = await pool.query(
-      `INSERT INTO chat (match_id,user_id,text) VALUES ($1,$2,$3) RETURNING id::text,created_at AS "createdAt"`,
-      [request.params.id, user.id, text],
-    );
-    const message = {
-      type: "chat" as const,
-      ...rows[0],
-      name: user.name,
-      text,
-    };
+    const message = await transaction(async (client) => {
+      await client.query("SELECT id FROM matches WHERE id=$1 FOR UPDATE", [
+        request.params.id,
+      ]);
+      const { rows } = await client.query(
+        `INSERT INTO chat (match_id,user_id,text) VALUES ($1,$2,$3) RETURNING id::text,created_at AS "createdAt"`,
+        [request.params.id, user.id, text],
+      );
+      const saved = {
+        type: "chat" as const,
+        ...rows[0],
+        name: user.name,
+        text,
+      };
+      await enqueueEvent(client, request.params.id, saved);
+      return saved;
+    });
     publish(request.params.id, message);
     response.status(201).json(message);
   });
   app.post("/api/matches/:id/ask", async (request, response) => {
-    askLimit.reserve(request.ip || "unknown");
+    await askLimit.reserve(request.ip || "unknown");
     const { question } = z
       .object({ question: z.string().trim().min(2).max(500) })
       .parse(request.body);
@@ -128,14 +155,12 @@ export function createApp(ai = new AiService()) {
     _next,
   ) => {
     if (error instanceof ZodError) {
-      response
-        .status(400)
-        .json({
-          error: {
-            code: "INVALID_INPUT",
-            message: error.issues.map((issue) => issue.message).join(". "),
-          },
-        });
+      response.status(400).json({
+        error: {
+          code: "INVALID_INPUT",
+          message: error.issues.map((issue) => issue.message).join(". "),
+        },
+      });
       return;
     }
     if (error instanceof HttpError) {
@@ -152,25 +177,21 @@ export function createApp(ai = new AiService()) {
       return;
     }
     if (error.type === "entity.too.large") {
-      response
-        .status(413)
-        .json({
-          error: {
-            code: "BODY_TOO_LARGE",
-            message: "Request body is too large",
-          },
-        });
+      response.status(413).json({
+        error: {
+          code: "BODY_TOO_LARGE",
+          message: "Request body is too large",
+        },
+      });
       return;
     }
     console.error("Request failed", error.message);
-    response
-      .status(503)
-      .json({
-        error: {
-          code: "SERVICE_UNAVAILABLE",
-          message: "The service is temporarily unavailable. Please try again.",
-        },
-      });
+    response.status(503).json({
+      error: {
+        code: "SERVICE_UNAVAILABLE",
+        message: "The service is temporarily unavailable. Please try again.",
+      },
+    });
   };
   app.use(handleError);
   return app;

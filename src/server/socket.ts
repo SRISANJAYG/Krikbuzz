@@ -7,8 +7,16 @@ import type { SocketEvent } from "../shared/types.js";
 
 type Subscriber = (event: SocketEvent) => void;
 const subscribers = new Map<string, Set<Subscriber>>();
+const resetters = new Set<() => void>();
 export function publish(id: string, event: SocketEvent) {
+  if (process.env.REDIS_URL && event.type !== "watermark") return;
+  deliverLocal(id, event);
+}
+export function deliverLocal(id: string, event: SocketEvent) {
   for (const subscriber of subscribers.get(id) || []) subscriber(event);
+}
+export function recoverSockets() {
+  for (const reset of resetters) reset();
 }
 export function cursor(value: unknown) {
   return z
@@ -31,6 +39,11 @@ export function attachSockets(
     perMessageDeflate: false,
   });
   const alive = new WeakMap<WebSocket, boolean>();
+  const reset = () => {
+    for (const socket of wss.clients)
+      socket.close(1012, "Recovering shared event stream");
+  };
+  resetters.add(reset);
   wss.on("connection", async (socket, request) => {
     alive.set(socket, true);
     socket.on("pong", () => alive.set(socket, true));
@@ -130,6 +143,7 @@ export function attachSockets(
   }, 5000);
   heartbeat.unref();
   return async () => {
+    resetters.delete(reset);
     clearInterval(heartbeat);
     for (const socket of wss.clients) socket.terminate();
     await new Promise<void>((resolve) => wss.close(() => resolve()));

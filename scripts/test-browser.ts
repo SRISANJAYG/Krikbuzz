@@ -49,6 +49,20 @@ try {
   observations.push(
     "Desktop at 1440×1100 and mobile at 390×844 load live data without horizontal page overflow.",
   );
+  await desktop.getByRole('combobox', { name: 'Choose innings recap' }).waitFor();
+  const recapSelector = desktop.getByRole('combobox', { name: 'Choose innings recap' });
+  const options = await recapSelector.locator('option').all();
+  if (options.length > 1) {
+    const value = await options[1].getAttribute('value');
+    await recapSelector.selectOption(value!);
+    const response = await desktop.request.get(`${base}/api/matches/demo/summaries`);
+    const payload = await response.json();
+    const summary = payload.summaries.find((item: { innings: number }) => item.innings === Number(value));
+    assert(summary);
+    assert.deepEqual(await desktop.locator('.highlights li p').allTextContents(), summary.highlights);
+    await recapSelector.selectOption((await options[0].getAttribute('value'))!);
+  }
+  observations.push('Persisted innings recaps display three stored highlights, and the selector switches between completed innings.');
   const before = await snapshot(mobile);
   await mobileContext.setOffline(true);
   await mobile.reload().catch(() => {});

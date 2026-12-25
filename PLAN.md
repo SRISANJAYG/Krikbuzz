@@ -1,6 +1,6 @@
 # Krikbuzz Live shared plan
 
-Build and verify a live cricket match centre for the hiring assessment. The first release serves the `demo` match from one Node.js process backed by PostgreSQL. It includes live scores, reconnect and replay, over predictions, a leaderboard, moderated chat, grounded Ask answers, and a mobile-friendly match page. Run the core release checks before starting the extensions.
+Build and verify a live cricket match centre for the hiring assessment. The app serves the `demo` match from PostgreSQL, with a default single-process mode and an optional two-instance Redis profile. It includes live scores, replay, over predictions, rankings, moderated chat, grounded Ask, persisted innings recaps, and a responsive lavender interface.
 
 ## Work tracker
 
@@ -12,10 +12,13 @@ Build and verify a live cricket match centre for the hiring assessment. The firs
 | 4 | Commentary, moderation, and Ask | Implemented, live provider check blocked | Injected provider success, block, malformed output, outage, and stall checks pass. Local commentary and Ask fallbacks work. AI credentials are absent. |
 | 5 | Match page | Complete | Signup, predictions and awards, Ask, keyboard tabs, desktop and mobile rendering pass in real Chrome. |
 | 6 | Release checks and reviewer handoff | Local checks complete, hosting blocked | Build, isolated database, contract, container restart, browser, and 50-client checks pass. Hosted URL and HTTPS/WSS verification need an authorized hosting connection. |
+| 7 | Innings summaries | Complete | Three persisted highlights cover score, tied leading batters, and tied highest-scoring overs. Incomplete overs and provider fallback are tested. Recap selector recovers recent innings. |
+| 8 | Redis scaling | Complete | Two app processes and two production containers verified. Outbox replay, subscriber deduplication, shared chat quotas, Redis interruption, and leader failover pass. |
+| 9 | Purple/lavender redesign | Complete | New score-and-recap overview, left match-details column, locally bundled fonts, responsive fan views, and stronger text contrast. |
 
 Update the tracker in this file as work progresses. Record any blocker, the next action, and links to verification evidence in the handoff section. Mark a phase complete when its exit condition has been verified.
 
-The single-process core app is implemented and running at http://localhost:3001. See [README.md](README.md) for setup and hosting instructions and [reports/verification.md](reports/verification.md) for evidence. PostgreSQL 17 is healthy in Docker on local port 55432. Local environment settings use a generated JWT secret. Hosted provider checks require AI_API_KEY and AI_MODEL, and a public reviewer demo requires a connected compatible hosting account. Optional extensions remain deferred.
+The updated app is running at http://localhost:3001. See [README.md](README.md) for setup and hosting instructions and [reports/verification.md](reports/verification.md) for evidence. PostgreSQL 17 uses local port 55432. Redis 7 uses local port 56379. The optional scaling profile serves two app instances on ports 3002 and 3003. Hosted provider verification remains blocked by absent AI_API_KEY and AI_MODEL. The verification command records the blocker in reports/hosted-ai.json. A public reviewer demo also requires a connected compatible hosting account. Later offline, voice, and push bonuses remain deferred.
 
 ## 1. Bootstrap and PostgreSQL
 
@@ -36,6 +39,7 @@ The single-process core app is implemented and running at http://localhost:3001.
 | `WebSocket /ws?matchId=<id>&since=<seq>` | Replay and stream balls publicly. Every ball has top-level `type: "ball"` and integer `seq`. Use separate events for commentary, chat, and standings. |
 | `POST /api/matches/:id/predictions` | Require auth. Accept `{innings,over,bucket}` with `"0-5"`, `"6-10"`, or `"11+"`. Return a conflict for duplicate or closed picks. |
 | `GET /api/matches/:id/leaderboard` | Return public standings from persisted points with a watermark that lets clients ignore stale responses. |
+| `GET /api/matches/:id/summaries` | Return the latest four persisted innings recaps with three factual highlights each. |
 | `POST /api/matches/:id/chat` | Require auth and accept `{text}`. Return 422 for blocked content, 429 for the sixth attempt in a rolling ten-second window, and 503 when moderation is unavailable or invalid. |
 | `POST /api/matches/:id/ask` | Accept public `{question}` within a bounded quota and return `{answer}`. Cover score, run rate, top scorer, and recent deliveries. |
 | `POST /api/matches/:id/simulate` | Require an admin and enqueue one immediate delivery through the timer's serialized path. Return 401 without credentials and 403 for a signed-in fan. |
@@ -87,15 +91,15 @@ Verify the documented flow from a clean checkout or equivalent isolated setup. R
 
 | Item | Current record |
 | --- | --- |
-| Latest verified build and test commands | `npm.cmd run build`, `npm.cmd test`, `npm.cmd run test:db`, `npm.cmd run test:integration`, `npm.cmd run test:browser`, and `npm.cmd run test:ws -- --clients 50` pass. The Docker image installs and builds cleanly and passes a fresh-database runtime and restart check. |
-| Local preview and 50-client measurements | http://localhost:3001. The recorded 50-client range contains 12 deliveries per client and 597 live latency samples. p50 0.5962 ms, p95 1.0619 ms, p99 1.3511 ms, max 1.4501 ms. Zero gaps, duplicates, or reorders. Reconnect catch-up 13 ms. Shared monotonic timing on one Windows host. See reports/ws-local.json. |
+| Latest verified build and test commands | Build, three unit checks, isolated database checks, fourteen integration checks, browser walkthrough, and 50-client test pass. The Redis check verifies two real processes and interruption recovery. The production Compose scaling profile also passes. See reports/redis.json and reports/redis-containers.json. |
+| Local preview and 50-client measurements | http://localhost:3001. The recorded 50-client range contains 12 deliveries per client and 597 live samples. p50 1.3108 ms, p95 2.9101 ms, p99 3.1134 ms, max 3.4693 ms. Zero gaps, duplicates, or reorders. Reconnect catch-up 23 ms. Shared monotonic timing on one Windows host. See reports/ws-local.json. |
 | Hosted provider checks and reviewer URL | Blocked by absent provider credentials and a connected compatible hosting account. Chat reports moderation unavailable. Commentary and supported Ask questions use factual fallbacks. |
 | Next action | Supply provider settings and an authorized hosting connection to perform live provider, public HTTPS/WSS, and hosted latency checks. |
 
 Use the shared plan during implementation and verification in one builder thread. The planned builder model is 6.2 Sol Extra High. Once the application is runnable, the planned focused review uses 6.1 Medium and starts with the README and recorded evidence. Rerun relevant checks for small fixes. For larger findings, record the failing behavior, reproduction steps, and affected files. Close the handoff with verified passes, failures, open checks, material decisions, and links to evidence.
 
-## Extensions after the core release checks
+## Extension status
 
-1. Add an asynchronous three-highlight summary for each completed innings. Ground it in stored scores, top batters, and highest-scoring overs. Preserve ties, persist results, and verify deterministic fallback wording.
-2. Add a two-instance Redis profile if it can be verified end to end. Keep one simulator and shared PostgreSQL. Publish in order through a transactional outbox and idempotent relay, deduplicate on subscribers, and share an atomic chat limiter. Exercise Redis interruption and durable replay and verify convergence across instances for balls, chat, and standings.
+1. Completed the asynchronous three-highlight summary, with persisted facts, ties, partial-over labels, deterministic fallback, and a recap selector.
+2. Completed the two-instance Redis profile. PostgreSQL elects one simulator and relay. Transactional outbox events fan out through Redis, subscribers deduplicate retries, and rolling quotas are shared atomically. Redis interruption, reconnect convergence, cross-node chat and standings, and leader failover are verified.
 3. Consider offline scorecards, voice Ask, and wicket push after the required demo is stable. Mark cached public scorecards as stale when offline.

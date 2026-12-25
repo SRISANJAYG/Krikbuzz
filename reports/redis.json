@@ -1,0 +1,14 @@
+{
+  "timestamp": "2026-12-25T09:00:20.435Z",
+  "passed": true,
+  "provider": "Explicit local HTTP test double, no hosted provider verification claimed",
+  "observations": [
+    "Two app processes share PostgreSQL and Redis, with exactly one simulator/outbox leader.",
+    "Deliveries simulated through both nodes reach both sockets in order, and settled predictions produce identical standings.",
+    "Approved chat fans out across nodes. A shared atomic limiter allows five total moderation attempts across both processes, including a blocked attempt.",
+    "Repeating a published outbox envelope is deduplicated by subscribers.",
+    "A Redis stop/start retains 5 pending outbox events. Both clients reconnect and converge through durable replay without gaps or duplicates.",
+    "Stopping the elected app process transfers simulator and relay ownership to the surviving process."
+  ],
+  "sequenceErrors": []
+}

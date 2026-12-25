@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { pool } from "./db.js";
-import { balls, matchState } from "./store.js";
+import { balls, matchState, transaction } from "./store.js";
+import { enqueueEvent } from "./events.js";
 import { HttpError } from "./errors.js";
 import type { Publish } from "./engine.js";
 import type { BallEvent } from "../shared/types.js";
@@ -93,6 +94,30 @@ export function factualCommentary(ball: BallEvent, style = "plain") {
 export class AiService {
   fallbackCount = 0;
   constructor(private provider: Provider = hostedProvider) {}
+  async arrangeHighlights(facts: Record<string, string>) {
+    try {
+      const result = z
+        .object({
+          order: z
+            .array(z.enum(["score", "batter", "over"]))
+            .length(3)
+            .refine((items) => new Set(items).size === 3),
+        })
+        .parse(
+          await this.provider(
+            'Arrange three factual cricket innings highlights. Return {"order":["score","batter","over"]}, using each key exactly once. Choose the most readable order.',
+            facts,
+          ),
+        );
+      return { order: result.order, source: "hosted" as const };
+    } catch {
+      this.fallbackCount++;
+      return {
+        order: ["score", "batter", "over"],
+        source: "fallback" as const,
+      };
+    }
+  }
   async moderate(text: string) {
     try {
       const result = z
@@ -121,19 +146,17 @@ export class AiService {
   async commentary(ball: BallEvent) {
     let style = "plain";
     try {
-      const result = z
-        .object({ style: z.enum(["plain", "lively"]) })
-        .parse(
-          await this.provider(
-            'Choose a commentary style for this delivery. Return {"style":"plain"} or {"style":"lively"}.',
-            {
-              batter: ball.batter,
-              runs: ball.batterRuns,
-              extras: ball.extraRuns,
-              wicket: ball.wicket,
-            },
-          ),
-        );
+      const result = z.object({ style: z.enum(["plain", "lively"]) }).parse(
+        await this.provider(
+          'Choose a commentary style for this delivery. Return {"style":"plain"} or {"style":"lively"}.',
+          {
+            batter: ball.batter,
+            runs: ball.batterRuns,
+            extras: ball.extraRuns,
+            wicket: ball.wicket,
+          },
+        ),
+      );
       style = result.style;
     } catch {
       this.fallbackCount++;
@@ -220,10 +243,23 @@ export function startCommentary(ai: AiService, publish: Publish) {
         rows.map(async (row) => {
           const ball = (await balls(row.match_id, row.seq - 1, row.seq))[0];
           const text = await ai.commentary(ball);
-          const saved = await pool.query(
-            "UPDATE deliveries SET commentary=$3 WHERE match_id=$1 AND seq=$2 AND commentary IS NULL RETURNING seq",
-            [row.match_id, row.seq, text],
-          );
+          const saved = await transaction(async (client) => {
+            await client.query(
+              "SELECT id FROM matches WHERE id=$1 FOR UPDATE",
+              [row.match_id],
+            );
+            const result = await client.query(
+              "UPDATE deliveries SET commentary=$3 WHERE match_id=$1 AND seq=$2 AND commentary IS NULL RETURNING seq",
+              [row.match_id, row.seq, text],
+            );
+            if (result.rowCount)
+              await enqueueEvent(client, row.match_id, {
+                type: "commentary",
+                seq: row.seq,
+                text,
+              });
+            return result;
+          });
           if (saved.rowCount)
             publish(row.match_id, { type: "commentary", seq: row.seq, text });
         }),

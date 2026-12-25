@@ -2,6 +2,13 @@ import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { Match, User, Pick, Bucket, BallEvent } from "../shared/types";
 import { api, ApiError, useMatch } from "./useMatch";
+import { MatchInsights } from "./MatchInsights";
+import "@fontsource/dm-sans/latin-400.css";
+import "@fontsource/dm-sans/latin-500.css";
+import "@fontsource/dm-sans/latin-600.css";
+import "@fontsource/dm-sans/latin-700.css";
+import "@fontsource/space-grotesk/latin-500.css";
+import "@fontsource/space-grotesk/latin-600.css";
 import "./style.css";
 
 const tabs = ["Ball Feed", "Predict", "Leaderboard", "Chat", "Ask"] as const;
@@ -195,7 +202,7 @@ function Predictions({
                 Innings {target.innings} · Over {target.over}
               </h3>
               <span
-                className={`pill ${target.status === "open" ? "green" : ""}`}
+                className={`pill ${target.status === "open" ? "open" : ""}`}
               >
                 {saved && target.status === "open"
                   ? "Pick accepted"
@@ -256,8 +263,16 @@ function Predictions({
   );
 }
 function App() {
-  const { score, feed, messages, standings, connection, error, reconnect } =
-    useMatch();
+  const {
+    score,
+    feed,
+    messages,
+    summaries,
+    standings,
+    connection,
+    error,
+    reconnect,
+  } = useMatch();
   const [tab, setTab] = useState<(typeof tabs)[number]>("Ball Feed");
   const [session, setSession] = useState<Session | null>(readSession);
   const [auth, setAuth] = useState(false);
@@ -361,7 +376,7 @@ function App() {
         <div className="page-heading">
           <div>
             <p className="eyebrow">THE EVENING EXHIBITION</p>
-            <h1>The game is on.</h1>
+            <h1>A little closer to the game.</h1>
           </div>
           <span
             className={`connection ${connection === "Live" ? "connected" : ""}`}
@@ -379,86 +394,89 @@ function App() {
             </button>
           </div>
         )}
-        {score ? (
-          <section className="scoreboard" aria-label="Live score">
-            <div className="score-top">
-              <span className="live-label">
-                <i />
-                LIVE SIMULATION
-              </span>
-              <span>
-                4 overs per innings <span className="separator">/</span> Fixture{" "}
-                {score.fixture}
-              </span>
-            </div>
-            <div className="score-body">
-              <div>
-                <div className="team-name">
-                  <span className="team-icon">
-                    {score.battingTeam === 0 ? "C" : "M"}
-                  </span>
-                  <h2>{score.teams[score.battingTeam]}</h2>
-                  <span className="batting-label">BATTING</span>
-                </div>
-                <div className="big-score">
-                  {score.runs}
-                  <span>/{score.wickets}</span>
-                  <span className="overs">
-                    ({overs(score.legalBalls)} <small>OV</small>)
-                  </span>
-                </div>
-                <p className="opponent">
-                  vs <strong>{score.teams[1 - score.battingTeam]}</strong>
-                </p>
+        <div className="match-overview">
+          {score ? (
+            <section className="scoreboard" aria-label="Live score">
+              <div className="score-top">
+                <span className="live-label">
+                  <i />
+                  LIVE SIMULATION
+                </span>
+                <span>
+                  4 overs per innings <span className="separator">/</span>{" "}
+                  Fixture {score.fixture}
+                </span>
               </div>
-              <div className="score-metrics">
+              <div className="score-body">
                 <div>
-                  <span>RUN RATE</span>
-                  <strong>
-                    {score.legalBalls
-                      ? ((score.runs * 6) / score.legalBalls).toFixed(2)
-                      : "—"}
-                  </strong>
-                </div>
-                <div>
-                  <span>INNINGS</span>
-                  <strong>{score.innings % 2 ? "1st" : "2nd"}</strong>
-                </div>
-                {score.target && (
-                  <div>
-                    <span>TARGET</span>
-                    <strong>{score.target}</strong>
-                  </div>
-                )}
-              </div>
-            </div>
-            <div className="score-bottom">
-              <span>
-                {score.result ||
-                  (score.target
-                    ? `${Math.max(0, score.target - score.runs)} needed from ${24 - score.legalBalls} legal balls`
-                    : "Coastal XI setting the pace. Metro XI will chase.")}
-              </span>
-              <span className="recent-balls" aria-label="Recent deliveries">
-                {feed
-                  .filter((ball) => ball.innings === score.innings)
-                  .slice(-6)
-                  .map((ball) => (
-                    <span
-                      key={ball.seq}
-                      className={`ball-chip ${ball.wicket ? "wicket" : ball.batterRuns >= 4 ? "boundary" : ""}`}
-                    >
-                      {mark(ball)}
+                  <div className="team-name">
+                    <span className="team-icon">
+                      {score.battingTeam === 0 ? "C" : "M"}
                     </span>
-                  ))}
-              </span>
-            </div>
-          </section>
-        ) : (
-          <section className="loading-score" aria-label="Loading match">
-            <p>Taking you to the crease…</p>
-          </section>
-        )}
+                    <h2>{score.teams[score.battingTeam]}</h2>
+                    <span className="batting-label">BATTING</span>
+                  </div>
+                  <div className="big-score">
+                    {score.runs}
+                    <span>/{score.wickets}</span>
+                    <span className="overs">
+                      ({overs(score.legalBalls)} <small>OV</small>)
+                    </span>
+                  </div>
+                  <p className="opponent">
+                    vs <strong>{score.teams[1 - score.battingTeam]}</strong>
+                  </p>
+                </div>
+                <div className="score-metrics">
+                  <div>
+                    <span>RUN RATE</span>
+                    <strong>
+                      {score.legalBalls
+                        ? ((score.runs * 6) / score.legalBalls).toFixed(2)
+                        : "—"}
+                    </strong>
+                  </div>
+                  <div>
+                    <span>INNINGS</span>
+                    <strong>{score.innings % 2 ? "1st" : "2nd"}</strong>
+                  </div>
+                  {score.target && (
+                    <div>
+                      <span>TARGET</span>
+                      <strong>{score.target}</strong>
+                    </div>
+                  )}
+                </div>
+              </div>
+              <div className="score-bottom">
+                <span>
+                  {score.result ||
+                    (score.target
+                      ? `${Math.max(0, score.target - score.runs)} needed from ${24 - score.legalBalls} legal balls`
+                      : "Coastal XI setting the pace. Metro XI will chase.")}
+                </span>
+                <span className="recent-balls" aria-label="Recent deliveries">
+                  {feed
+                    .filter((ball) => ball.innings === score.innings)
+                    .slice(-6)
+                    .map((ball) => (
+                      <span
+                        key={ball.seq}
+                        className={`ball-chip ${ball.wicket ? "wicket" : ball.batterRuns >= 4 ? "boundary" : ""}`}
+                      >
+                        {mark(ball)}
+                      </span>
+                    ))}
+                </span>
+              </div>
+            </section>
+          ) : (
+            <section className="loading-score" aria-label="Loading match">
+              <p>Taking you to the crease…</p>
+            </section>
+          )}
+          <MatchInsights score={score} feed={feed} summaries={summaries} />
+        </div>
         <div className="content-grid">
           <section className="main-panel">
             <nav className="tabs" role="tablist" aria-label="Match views">

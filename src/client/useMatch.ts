@@ -5,10 +5,14 @@ import type {
   Leaderboard,
   Match,
   SocketEvent,
+  InningsSummary,
 } from "../shared/types";
 
 export class ApiError extends Error {
-  constructor(public status: number, message: string) {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
     super(message);
   }
 }
@@ -44,6 +48,7 @@ export function useMatch() {
   const [score, setScore] = useState<Match | null>(null);
   const [feed, setFeed] = useState<BallEvent[]>([]);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [summaries, setSummaries] = useState<InningsSummary[]>([]);
   const [standings, setStandings] = useState<Leaderboard>({
     type: "leaderboard",
     version: -1,
@@ -80,6 +85,20 @@ export function useMatch() {
         ]
           .sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1))
           .slice(-100),
+      );
+    }
+    function mergeSummaries(incoming: InningsSummary[]) {
+      setSummaries((previous) =>
+        [
+          ...new Map(
+            [...previous, ...incoming].map((summary) => [
+              summary.innings,
+              summary,
+            ]),
+          ).values(),
+        ]
+          .sort((a, b) => b.innings - a.innings)
+          .slice(0, 4),
       );
     }
     async function connect() {
@@ -171,6 +190,7 @@ export function useMatch() {
             setStandings((old) => (event.version >= old.version ? event : old));
           else if (event.type === "chat") mergeChat([event]);
           else if (event.type === "history") mergeChat(event.messages);
+          else if (event.type === "summary") mergeSummaries([event]);
           else if (event.type === "watermark" && event.seq > cursor)
             socket?.close();
           else if (event.type === "error") {
@@ -187,6 +207,16 @@ export function useMatch() {
           retry = setTimeout(() => void connect(), delay);
           delay = Math.min(delay * 2, 10000);
         };
+        void api<{ summaries: InningsSummary[] }>(
+          "/matches/demo/summaries",
+          undefined,
+          undefined,
+          controller.signal,
+        )
+          .then((data) => {
+            if (!stopped) mergeSummaries(data.summaries);
+          })
+          .catch(() => {});
         // Refresh visible commentary that may have completed during the disconnect.
         const oldest = current.feed[0]?.seq;
         if (oldest) {
@@ -231,6 +261,7 @@ export function useMatch() {
     score,
     feed,
     messages,
+    summaries,
     standings,
     connection,
     error,

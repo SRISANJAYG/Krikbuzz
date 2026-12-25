@@ -1,0 +1,5 @@
+{
+  "timestamp": "2026-12-25T09:04:59.922Z",
+  "status": "blocked",
+  "reason": "AI_API_KEY and AI_MODEL are not configured. No hosted requests were made."
+}

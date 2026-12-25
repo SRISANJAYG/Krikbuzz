@@ -1,4 +1,5 @@
 import { HttpError } from "./errors.js";
+import { reserveSharedSlot } from "./redis.js";
 
 export class RollingLimiter {
   private windows = new Map<string, number[]>();
@@ -28,4 +29,14 @@ export class RollingLimiter {
     recent.push(now);
     this.windows.set(key, recent);
   }
+}
+export function rateLimit(namespace: string, count: number, duration: number) {
+  const local = new RollingLimiter(count, duration);
+  return {
+    reserve: async (key: string) => {
+      if (process.env.REDIS_URL)
+        await reserveSharedSlot(namespace, key, count, duration);
+      else local.reserve(key);
+    },
+  };
 }

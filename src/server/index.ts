@@ -2,26 +2,18 @@ import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
 import { existsSync } from "node:fs";
 import express from "express";
+import type { PoolClient } from "pg";
 import { createApp } from "./app.js";
 import { pool } from "./db.js";
 import { attachSockets, publish } from "./socket.js";
 import { recordDelivery, randomOutcome } from "./engine.js";
 import { AiService, startCommentary } from "./ai.js";
+import { startSummaries } from "./summaries.js";
+import { startRedis, startRelay } from "./redis.js";
 
-const leader = await pool.connect();
-const acquired = (
-  await leader.query("SELECT pg_try_advisory_lock(740020) AS acquired")
-).rows[0].acquired;
-if (!acquired) {
-  leader.release();
-  await pool.end();
-  throw new Error(
-    "Another Krikbuzz server owns the simulator. Run one server per database.",
-  );
-}
+const stopRedis = await startRedis();
 const ai = new AiService();
 const app = createApp(ai);
-
 const clientDirectory = fileURLToPath(new URL("../../dist/", import.meta.url));
 if (existsSync(clientDirectory)) {
   app.use(express.static(clientDirectory));
@@ -31,46 +23,92 @@ if (existsSync(clientDirectory)) {
 }
 const server = createServer(app);
 const closeSockets = attachSockets(server);
-const stopCommentary = startCommentary(ai, publish);
-let timer: NodeJS.Timeout;
+let stopping = false;
+let owner: PoolClient | undefined;
+let electionTimer: NodeJS.Timeout;
+let simulationTimer: NodeJS.Timeout;
 let pendingTick: Promise<void> = Promise.resolve();
+let pendingElection: Promise<void> = Promise.resolve();
+let stopWorkers: (() => Promise<void>)[] = [];
+
 async function tick() {
+  if (stopping || !owner) return;
   try {
     const { rows } = await pool.query("SELECT id FROM matches ORDER BY id");
-    for (const row of rows)
+    for (const row of rows) {
+      if (stopping || !owner) break;
       await recordDelivery(row.id, randomOutcome(), publish);
+    }
   } catch (error) {
     console.error("Simulator tick failed", (error as Error).message);
   }
-  if (!stopping)
-    timer = setTimeout(() => {
+  if (!stopping && owner)
+    simulationTimer = setTimeout(() => {
       pendingTick = tick();
     }, 2000);
 }
-server.listen(Number(process.env.PORT || 3001), () =>
-  console.log(`Krikbuzz API listening on port ${process.env.PORT || 3001}`),
-);
-let stopping = false;
-timer = setTimeout(() => {
-  pendingTick = tick();
-}, 2000);
-leader.on("error", (error) => {
-  console.error("Simulator ownership connection failed", error.message);
+async function elect() {
+  if (stopping || owner) return;
+  const candidate = await pool.connect();
+  try {
+    const acquired = (
+      await candidate.query("SELECT pg_try_advisory_lock(740020) AS acquired")
+    ).rows[0].acquired;
+    if (!acquired) {
+      if (!process.env.REDIS_URL)
+        throw new Error(
+          "Another server owns the simulator. Configure REDIS_URL for multiple instances.",
+        );
+      candidate.release();
+      electionTimer = setTimeout(() => {
+        pendingElection = elect().catch(fatal);
+      }, 1000);
+      return;
+    }
+    owner = candidate;
+    candidate.on("error", (error) => {
+      console.error("Simulator ownership lost", error.message);
+      void shutdown();
+    });
+    stopWorkers = [startCommentary(ai, publish), startSummaries(ai, publish)];
+    if (process.env.REDIS_URL) stopWorkers.push(startRelay());
+    simulationTimer = setTimeout(() => {
+      pendingTick = tick();
+    }, 2000);
+    console.log("Simulator and outbox leadership acquired");
+  } catch (error) {
+    if (owner !== candidate) candidate.release();
+    throw error;
+  }
+}
+function fatal(error: unknown) {
+  console.error((error as Error).message);
+  process.exitCode = 1;
   void shutdown();
-});
+}
 async function shutdown() {
   if (stopping) return;
   stopping = true;
-  clearTimeout(timer);
+  clearTimeout(electionTimer);
+  clearTimeout(simulationTimer);
   await closeSockets();
-  await new Promise<void>((resolve) => server.close(() => resolve()));
   server.closeIdleConnections();
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+  await pendingElection.catch(() => {});
   await pendingTick;
-  await stopCommentary();
-  await leader.query("SELECT pg_advisory_unlock(740020)").catch(() => {});
-  leader.release();
+  await Promise.all(stopWorkers.map((stop) => stop()));
+  if (owner) {
+    await owner.query("SELECT pg_advisory_unlock(740020)").catch(() => {});
+    owner.release();
+    owner = undefined;
+  }
+  await stopRedis();
   await pool.end();
-  console.log(`Commentary/Ask fallbacks used: ${ai.fallbackCount}`);
+  console.log(`Commentary/Ask/summary fallbacks used: ${ai.fallbackCount}`);
 }
-process.on("SIGTERM", shutdown);
-process.on("SIGINT", shutdown);
+process.on("SIGTERM", () => void shutdown());
+process.on("SIGINT", () => void shutdown());
+await elect();
+server.listen(Number(process.env.PORT || 3001), () =>
+  console.log(`Krikbuzz API listening on port ${process.env.PORT || 3001}`),
+);

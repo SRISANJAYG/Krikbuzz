@@ -14,6 +14,7 @@ import {
 } from "../src/server/engine.js";
 import { balls, matchState, leaderboard } from "../src/server/store.js";
 import { attachSockets, publish } from "../src/server/socket.js";
+import { generateSummary } from "../src/server/summaries.js";
 import type { BallEvent, SocketEvent, User } from "../src/shared/types.js";
 
 let mode = "allow";
@@ -23,6 +24,8 @@ const provider: Provider = async (instruction, input) => {
   if (mode === "stall")
     await new Promise((resolve) => setTimeout(resolve, 200));
   if (instruction.includes("Moderate")) return { allow: mode !== "block" };
+  if (instruction.includes("Arrange"))
+    return { order: ["score", "batter", "over"] };
   if (instruction.includes("Choose")) return { style: "lively" };
   const question = (input as { question: string }).question;
   return {
@@ -485,4 +488,60 @@ test("commentary worker recovers pending rows and persists factual fallback", as
   assert(saved.length > 0);
   assert(saved.every((row) => typeof row.commentary === "string"));
   mode = "allow";
+});
+test("innings summaries preserve tied leaders, tied overs, and persisted facts", async () => {
+  mode = "allow";
+  const summary = await generateSummary("final-over", 1, ai);
+  assert(summary);
+  assert.equal(summary.highlights.length, 3);
+  assert.equal(summary.source, "hosted");
+  assert.equal(summary.runs, 24);
+  assert.match(summary.highlights[0], /24\/0.*4\.0/);
+  assert.match(summary.highlights[1], /A\. Rao and K\. Shah.*12 runs each/);
+  assert.match(summary.highlights[2], /1 and 2 and 3 and 4.*6 runs each/);
+  mode = "error";
+  assert.deepEqual(await generateSummary("final-over", 1, ai), summary);
+  const response = await request("/matches/final-over/summaries");
+  assert.deepEqual(response.data.summaries[0], summary);
+  assert.equal(await generateSummary("scoring", 1, ai), null);
+});
+test("summary fallback names unfinished overs and handles scoreless innings", async () => {
+  mode = "invalid";
+  const summary = await generateSummary("innings", 1, ai);
+  assert(summary);
+  assert.equal(summary.source, "fallback");
+  assert.equal(summary.highlights[1], "No batter scored a run.");
+  assert.match(summary.highlights[2], /2 \(unfinished\)/);
+  mode = "allow";
+});
+test("outbox events commit atomically and a failed enqueue rolls back the delivery", async () => {
+  await fixture("outbox");
+  const original = process.env.REDIS_URL;
+  process.env.REDIS_URL = "redis://unused-in-this-transaction-check";
+  try {
+    await deliver("outbox", one);
+    const events = (
+      await pool.query(
+        "SELECT event FROM event_outbox WHERE match_id='outbox' ORDER BY id",
+      )
+    ).rows;
+    assert.equal(events.length, 1);
+    assert.equal(events[0].event.seq, 1);
+    await pool.query(
+      "ALTER TABLE event_outbox ADD CONSTRAINT reject_test_event CHECK (false) NOT VALID",
+    );
+    try {
+      await assert.rejects(deliver("outbox", one));
+    } finally {
+      await pool.query(
+        "ALTER TABLE event_outbox DROP CONSTRAINT reject_test_event",
+      );
+    }
+    assert.equal((await matchState("outbox")).lastSeq, 1);
+    assert.equal((await matchState("outbox")).runs, 1);
+    assert.equal((await deliver("outbox", one)).seq, 2);
+  } finally {
+    if (original === undefined) delete process.env.REDIS_URL;
+    else process.env.REDIS_URL = original;
+  }
 });

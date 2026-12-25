@@ -10,7 +10,7 @@ await admin.connect();
 const name = `krikbuzz_integration_${randomBytes(8).toString("hex")}`;
 const url = new URL(process.env.DATABASE_URL);
 url.pathname = `/${name}`;
-const env = { ...process.env, DATABASE_URL: url.toString() };
+const env = { ...process.env, DATABASE_URL: url.toString(), REDIS_URL: '' };
 try {
   await admin.query(`CREATE DATABASE "${name}"`);
   const migration = spawnSync(
