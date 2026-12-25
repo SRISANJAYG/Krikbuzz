@@ -103,7 +103,9 @@ For the local Redis profile, add `-f compose.yaml -f compose.redis.yaml` after `
 
 The free deployment uses Render for the Docker web service and Supabase Free for PostgreSQL. [render.yaml](render.yaml) selects a free Frankfurt web instance and requests `DATABASE_URL` and `GROQ_API_KEY` as server secrets. It generates `JWT_SECRET` and runs migrations before starting the app. In Supabase, use a dedicated project with the Data API disabled. Supply its session-pooler connection string on port 5432 with `sslmode=require`. Session pooling supports the simulator's session advisory lock.
 
-The Docker image trusts the bundled public [Supabase Root 2021 CA](https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt) through `NODE_EXTRA_CA_CERTS`; database certificate and hostname verification remain enabled. Its certificate SHA-256 fingerprint is `807025AD50D4ED219D2C9C7D299C004F824EB00CF7F65AFEF607D07B72E6CAFA`, valid through April 2021–April 2031. Review the CA before its expiry or a provider rotation.
+The Docker image trusts the bundled public [Supabase Root 2021 CA](https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt) through `NODE_EXTRA_CA_CERTS`; database certificate and hostname verification remain enabled. Its certificate SHA-256 fingerprint is `807025AD50D4ED219D2C9C7D299C004F824EB00CF7F65AFEF607D07B72E6CAFA`; it expires on 26 April 2031. Review the CA before its expiry or a provider rotation.
+
+The hosted Blueprint selects Groq's `openai/gpt-oss-120b`, which had available free capacity during deployment. Local defaults remain configurable. All free models have finite quotas; changing the model does not guarantee continuous AI availability.
 
 Render's free service can sleep after 15 minutes without traffic. Supabase Free has a 500 MB database limit and pauses inactive projects after a week. Ledger growth and provider quotas also limit continuous operation. This setup needs public verification and ongoing capacity review to meet the submission's availability requirement. [Render limits](https://render.com/docs/free) · [Supabase limits](https://supabase.com/pricing)
 

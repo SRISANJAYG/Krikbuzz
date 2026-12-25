@@ -38,6 +38,7 @@ let stopWorkers: (() => Promise<void>)[] = [];
 
 async function tick() {
   if (stopping || !owner) return;
+  const started = performance.now();
   try {
     const { rows } = await pool.query("SELECT id FROM matches ORDER BY id");
     for (const row of rows) {
@@ -50,7 +51,7 @@ async function tick() {
   if (!stopping && owner)
     simulationTimer = setTimeout(() => {
       pendingTick = tick();
-    }, 2000);
+    }, Math.max(0, 2000 - (performance.now() - started)));
 }
 async function elect() {
   if (stopping || owner) return;
