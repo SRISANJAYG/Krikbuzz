@@ -1,0 +1,34 @@
+{
+  "timestamp": "2026-12-25T08:28:40.134Z",
+  "environment": {
+    "host": "LAPTOP-70HLM0T9",
+    "platform": "win32",
+    "node": "v24.10.0",
+    "cpu": "Intel(R) Core(TM) i9-14900HX",
+    "url": "http://localhost:3001"
+  },
+  "method": "Server process.hrtime.bigint timestamp immediately before broadcast, subtracted from client process.hrtime.bigint receipt on the same Windows host. This shared monotonic clock avoids wall-clock corrections. Replayed events excluded from live latency.",
+  "clients": 50,
+  "sharedRange": [
+    175,
+    186
+  ],
+  "deliveriesPerClient": 12,
+  "sampleCount": 597,
+  "latencyMs": {
+    "p50": 0.5962,
+    "p95": 1.0619,
+    "p99": 1.3511,
+    "max": 1.4501
+  },
+  "cadenceMs": {
+    "min": 2019.1696999073029,
+    "max": 2037.9502000808716,
+    "average": 2028.7495727322319
+  },
+  "reconnectCatchupMs": 13,
+  "gaps": 0,
+  "duplicates": 0,
+  "reorders": 0,
+  "passed": true
+}

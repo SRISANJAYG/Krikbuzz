@@ -1,0 +1,84 @@
+export type Bucket = "0-5" | "6-10" | "11+";
+export interface Target {
+  innings: number;
+  over: number;
+  status: "open" | "locked" | "settled" | "void";
+}
+export interface Batter {
+  name: string;
+  runs: number;
+  balls: number;
+}
+export interface Match {
+  id: string;
+  title: string;
+  teams: string[];
+  fixture: number;
+  innings: number;
+  runs: number;
+  wickets: number;
+  legalBalls: number;
+  lastSeq: number;
+  battingTeam: number;
+  completed: boolean;
+  target: number | null;
+  result: string | null;
+  striker: number;
+  nonStriker: number;
+  batters: Batter[];
+  predictionTargets: Target[];
+}
+
+export interface BallEvent {
+  type: "ball";
+  seq: number;
+  innings: number;
+  over: number;
+  batter: string;
+  batterRuns: number;
+  extraRuns: number;
+  extraType: "wide" | "no-ball" | null;
+  legal: boolean;
+  wicket: boolean;
+  score: Match;
+  commentary: string | null;
+  broadcastAt?: number;
+  broadcastMonotonicNs?: string;
+}
+export interface User {
+  id: string;
+  email: string;
+  name: string;
+  role: "fan" | "admin";
+}
+export interface Standing {
+  userId: string;
+  name: string;
+  points: number;
+  rank: number;
+}
+export interface Leaderboard {
+  type: "leaderboard";
+  version: number;
+  standings: Standing[];
+}
+export interface ChatMessage {
+  type: "chat";
+  id: string;
+  name: string;
+  text: string;
+  createdAt: string;
+}
+export interface Pick extends Target {
+  id: string;
+  bucket: Bucket;
+  points: number | null;
+}
+export type SocketEvent =
+  | BallEvent
+  | Leaderboard
+  | ChatMessage
+  | { type: "commentary"; seq: number; text: string }
+  | { type: "history"; messages: ChatMessage[] }
+  | { type: "watermark"; seq: number }
+  | { type: "error"; message: string };

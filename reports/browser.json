@@ -1,0 +1,13 @@
+{
+  "timestamp": "2026-12-25T08:34:36.824Z",
+  "base": "http://localhost:3001",
+  "passed": true,
+  "observations": [
+    "Desktop at 1440×1100 and mobile at 390×844 load live data without horizontal page overflow.",
+    "Offline reload resumes the stored cursor 337 and catches up to 340, matching the continuously connected browser.",
+    "Real signup and prediction submit succeed. Innings 15 · Over 2 ends settled with 8 runs and 10 verified points.",
+    "Ask top scorer agrees with credited batter runs at its stated sequence and innings.",
+    "Keyboard arrow navigation changes tabs and focus. Mobile Ask and desktop feed screenshots captured."
+  ],
+  "pageErrors": []
+}

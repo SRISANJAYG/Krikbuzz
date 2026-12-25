@@ -1,0 +1,15 @@
+{
+  "timestamp": "2026-12-25T08:29:59.711Z",
+  "passed": true,
+  "environment": "Production Docker image, Node 24, fresh PostgreSQL database",
+  "checks": [
+    "Clean npm ci and production build in Linux",
+    "Non-root runtime serves frontend and health",
+    "Native Argon2 signup succeeds",
+    "Prediction submission and grounded Ask succeed",
+    "User session and pick persist across container restart",
+    "Every sequence retained and current score agrees with PostgreSQL delivery snapshot"
+  ],
+  "beforeSequence": 11,
+  "afterSequence": 22
+}
