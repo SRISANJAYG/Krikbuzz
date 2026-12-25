@@ -2,7 +2,7 @@
 
 A live cricket match centre with automatic two-innings exhibitions, delivery replay, over predictions, rankings, moderated chat, innings recaps, and questions grounded in stored match facts. The lavender interface pairs a deep-purple live score with a recap card, a match-details column, and an over-grouped delivery feed with a key-moments filter. Larger text, stronger contrast, locally bundled fonts, and responsive layouts support phone and desktop use.
 
-The app is running locally at http://localhost:3001. Hosted commentary and moderation require provider settings. Commentary and supported Ask questions have factual fallbacks. Chat returns 503 until moderation is available.
+The app is running locally at http://localhost:3001 with Groq configured. Real-provider commentary, grounded Ask, and AI-moderated chat have passed end-to-end verification. Commentary and supported Ask questions retain factual fallbacks during outages or quota limits. Chat returns 503 when moderation cannot complete.
 
 ## Run locally
 
@@ -37,13 +37,33 @@ Create fan accounts on the match page. Signup creates a fan, passwords are hashe
 npm.cmd run db:provision-admin
 ```
 
-Configure a hosted provider through `AI_BASE_URL`, `AI_API_KEY`, and `AI_MODEL`. The adapter expects an OpenAI-compatible Chat Completions endpoint supporting JSON responses. The default base URL is `https://api.openai.com/v1`. Choose a model available to your provider account. Restart the app after changing configuration.
+Choose the provider with `AI_PROVIDER`. The supported values are `groq`, `openai`, and `custom`. New environment files select Groq. Existing environments without `AI_PROVIDER` retain the OpenAI-compatible configuration used by earlier versions.
+
+| Provider | Server settings | Endpoint |
+| --- | --- | --- |
+| Groq | `AI_PROVIDER=groq`, `GROQ_API_KEY`, optional `GROQ_MODEL` | Fixed to `https://api.groq.com/openai/v1`. Default model is `openai/gpt-oss-20b`. |
+| OpenAI | `AI_PROVIDER=openai`, `AI_API_KEY`, `AI_MODEL` | Defaults to `https://api.openai.com/v1` and preserves legacy `AI_BASE_URL` configuration. |
+| Custom compatible service | `AI_PROVIDER=custom`, `AI_API_KEY`, `AI_MODEL`, `AI_BASE_URL` | An explicit HTTPS Chat Completions base URL. HTTP is supported for local test endpoints. |
+
+Create a Groq key in its console and put it directly in the ignored `.env` file. The adapter uses `GROQ_API_KEY` exclusively for Groq. OpenAI key and model settings can remain in the file while Groq is selected. Keys are read by server modules and are excluded from the frontend build and public capability responses. Restart the app after changing provider settings. [Groq quickstart](https://console.groq.com/docs/quickstart)
+
+```env
+AI_PROVIDER=groq
+GROQ_API_KEY=your-groq-key
+GROQ_MODEL=openai/gpt-oss-20b
+```
+
+Groq currently publishes a free tier for this model, with organization-level request and token limits. Account limits can differ from the published table. The current model supports JSON responses and low reasoning effort, which the adapter uses for short validated outputs. Free-tier availability and quotas remain subject to the provider account. [Groq model](https://console.groq.com/docs/model/openai/gpt-oss-20b), [rate limits](https://console.groq.com/docs/rate-limits), [JSON outputs](https://console.groq.com/docs/structured-outputs)
+
+The app uses conservative Groq attempt budgets of 8 requests per minute and 80 per rolling 24 hours. Background commentary and summary jobs are further limited to 1 attempt per minute and 20 per rolling 24 hours, reserving capacity for Ask and moderation. Repeated commentary outcomes reuse a validated model-selected style and fill names and figures from the current delivery. Other deliveries use factual templates when the background budget is unavailable. Configure these budgets with `AI_MAX_REQUESTS_PER_MINUTE`, `AI_MAX_REQUESTS_PER_DAY`, `AI_BACKGROUND_REQUESTS_PER_MINUTE`, and `AI_BACKGROUND_REQUESTS_PER_DAY`. Zero disables an app budget. The provider's organization and token limits still apply. Redis shares the app budgets when scaling is enabled. OpenAI and custom providers preserve unbounded app budgets by default.
+
+`AI_TIMEOUT_MS` overrides the deadline, with a supported range of 1000 to 30000 milliseconds. Groq defaults to 10000 milliseconds and OpenAI/custom to 3000. Provider concurrency is capped at four per process. Upstream `Retry-After` is honored for temporary 429 errors. Confirmed billing failures pause further provider requests until restart. An upstream failure or invalid response keeps chat unpublished and enables the factual commentary and Ask fallbacks.
 
 Commentary asks the model for a validated style choice and fills names and numbers from the committed delivery. A bounded background worker persists each result and recovers unfinished work after restart. Provider failures use a factual template. Ask captures a sequence bound, classifies an allowed intent, calculates facts at that bound, and renders server-owned wording. Supported questions have deterministic classification during outages.
 
 The summary worker produces three highlights for each completed innings, covering score, leading batter or tied leaders, and highest-scoring over or tied overs. It labels unfinished overs and includes extras in over totals. Hosted AI can arrange the three factual highlights. Invalid or unavailable model responses use the deterministic ordering. Recaps are persisted, broadcast, recovered on reconnect, and available through `/api/matches/:id/summaries`. The recap selector shows the latest four innings.
 
-Run `npm.cmd run verify:ai` after supplying provider settings. It checks respectful and blocked chat, commentary style validation, summary ordering, and a grounded Ask answer through the configured endpoint. Results are written to `reports/hosted-ai.json`. The key and model are now configured. The live provider returned HTTP 429 with `credit_balance_exhausted`, so hosted verification remains blocked by the account balance. Resolve the balance in the provider's billing settings, rerun verification, and restart the app. Confirmed billing errors pause automatic provider requests until restart. Temporary rate-limit responses use a one-minute cooldown. Local commentary and supported Ask questions retain factual fallbacks during that pause.
+Run `npm.cmd run verify:ai` after supplying provider settings. It creates an isolated database, starts the normal API and WebSocket server with the real selected provider, and verifies commentary persistence and broadcast, approved and blocked chat, summary ordering, and all four grounded Ask intents. It then simulates a transport outage and checks factual fallbacks and fail-closed chat. The live checks bypass background throttling while retaining the general app budgets. Eight real Groq calls passed with zero live fallbacks. Results are written to `reports/hosted-ai.json`. The running preview was also checked separately, with evidence in `reports/live-runtime.json`.
 
 Chat reserves a slot before moderation and allows five attempts per rolling ten seconds per account. Blocked content returns 422. Provider failures or invalid moderation return 503 and publish no message. The local runtime uses the hosted adapter. Integration checks inject a stub directly into the app instance.
 
@@ -91,7 +111,7 @@ For a hosted release, deploy the Docker image as one always-running web process 
 
 Route HTTP and WebSocket traffic to the same process. Terminate TLS at the platform proxy, forward WebSocket upgrades for `/ws`, and allow long-lived connections. The browser chooses WSS automatically for HTTPS. Set `TRUST_PROXY_HOPS` to the exact number of trusted forwarding proxies in that deployment so auth and Ask quotas use the client address. Its default is zero for direct local connections. The health route is `/api/health` and reports process health. Check `/api/matches` separately for database availability.
 
-No compatible hosting account is connected for this workspace, so a public reviewer URL, HTTPS/WSS smoke check, and hosted latency measurement remain open. The configured provider was contacted and rejected the request because its credit balance is exhausted. Successful hosted moderation and model responses remain unverified.
+No compatible hosting account is connected for this workspace, so a public reviewer URL, HTTPS/WSS smoke check, and hosted latency measurement remain open. Real Groq moderation, commentary, summary ordering, and Ask responses are verified locally. Free-tier quota availability and public-deployment performance remain unverified.
 
 ## Redis scaling profile
 

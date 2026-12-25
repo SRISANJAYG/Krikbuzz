@@ -176,6 +176,7 @@ try {
         env: {
           ...environment,
           PORT: String(ports[index]),
+          AI_PROVIDER: "custom",
           AI_BASE_URL: `http://127.0.0.1:${address.port}`,
           AI_API_KEY: "explicit-integration-stub",
           AI_MODEL: "integration-stub",

@@ -16,6 +16,7 @@ import { enqueueEvent } from "./events.js";
 import { cursor, publish } from "./socket.js";
 import { recordDelivery, randomOutcome, placePick } from "./engine.js";
 import { AiService } from "./ai.js";
+import { providerConfigured } from "./providers.js";
 
 export function createApp(ai = new AiService()) {
   const app = express();
@@ -45,7 +46,7 @@ export function createApp(ai = new AiService()) {
   );
   app.get("/api/capabilities", (_request, response) =>
     response.json({
-      hostedAi: Boolean(process.env.AI_API_KEY && process.env.AI_MODEL),
+      hostedAi: providerConfigured(),
     }),
   );
   app.get("/api/matches/:id/balls", async (request, response) => {

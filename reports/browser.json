@@ -1,13 +1,13 @@
 {
-  "timestamp": "2026-12-25T09:42:37.084Z",
+  "timestamp": "2026-12-25T10:42:42.680Z",
   "base": "http://localhost:3001",
   "passed": true,
   "observations": [
     "Desktop at 1440×1100 and mobile at 390×844 load live data without horizontal page overflow.",
     "Persisted innings recaps display three stored highlights, and the selector switches between completed innings.",
     "Over grouping and key-moment filters work. Layouts fit 320px, 390px, 768px, and desktop widths. Feed and recap text are at least 13px with contrast above 4.5:1 on white.",
-    "Offline reload resumes the stored cursor 2216 and catches up to 2219, matching the continuously connected browser.",
-    "Real signup and prediction submit succeed. Innings 88 · Over 2 ends settled with 14 runs and 3 verified points.",
+    "Offline reload resumes the stored cursor 3994 and catches up to 3997, matching the continuously connected browser.",
+    "Real signup and prediction submit succeed. Innings 159 · Over 3 ends settled with 6 runs and 10 verified points.",
     "Ask top scorer agrees with credited batter runs at its stated sequence and innings.",
     "Keyboard arrow navigation changes tabs and focus. Mobile Ask and desktop feed screenshots captured."
   ],

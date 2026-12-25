@@ -1,10 +1,25 @@
 {
-  "timestamp": "2026-12-25T09:34:57.346Z",
-  "status": "failed",
-  "checks": [],
-  "reason": "Chat moderation is temporarily unavailable. Please try again later.",
+  "timestamp": "2026-12-25T10:38:28.184Z",
+  "status": "passed",
   "provider": {
-    "status": 429,
-    "code": "credit_balance_exhausted"
-  }
+    "name": "groq",
+    "model": "openai/gpt-oss-20b",
+    "endpoint": "https://api.groq.com"
+  },
+  "verification": "Real API key, real hosted model, normal HTTP routes, real PostgreSQL, and real WebSocket in an isolated database. Outage checks use an explicit deliberate transport failure.",
+  "hostedRequests": 8,
+  "liveFallbackCount": 0,
+  "outageFallbackCount": 2,
+  "checks": [
+    "Real provider commentary validates, persists in PostgreSQL, appears in REST replay, and reaches the WebSocket.",
+    "AI moderation approves respectful chat, persists it, and broadcasts the committed message.",
+    "AI moderation blocks a threat with HTTP 422 and keeps it out of storage and sockets.",
+    "The real provider returns a valid three-highlight summary order.",
+    "Hosted Ask classifies score, run rate, top scorer, and recent deliveries. Every answer agrees with the stored sequence-bound facts, including extras.",
+    "A separately simulated transport outage keeps commentary and Ask factual and makes chat fail closed with HTTP 503."
+  ],
+  "unverified": [
+    "Public deployment, HTTPS/WSS, and hosted latency remain unverified.",
+    "Free-tier availability and remaining quota are controlled by the provider account."
+  ]
 }

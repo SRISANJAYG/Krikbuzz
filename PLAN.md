@@ -9,7 +9,7 @@ Build and verify a live cricket match centre for the hiring assessment. The app 
 | 1 | Bootstrap and PostgreSQL | Complete | Build, health, repeated migrations, demo seed, and isolated admin provisioning checks pass. |
 | 2 | Auth, scoring, and predictions | Complete | Scripted extras, wickets, chase, rollover, roles, prediction locking, awards, and container restart checks pass. |
 | 3 | WebSocket replay and recovery | Complete | Forced commits before cutoff and during replay pass. Two browsers converge after an offline reload. |
-| 4 | Commentary, moderation, and Ask | Implemented, provider balance blocks verification | Credentials are configured. Live provider returned HTTP 429 with credit_balance_exhausted. Factual fallbacks, injected-provider checks, safe diagnostics, and billing-error cooldown pass. |
+| 4 | Commentary, moderation, and Ask | Complete, live Groq verification passed | Eight real Groq calls pass with zero live fallbacks. Commentary persists and broadcasts. Approved chat returns 201, threats return 422, all four Ask intents match stored facts, and separately simulated outages preserve fallbacks and fail-closed chat. |
 | 5 | Match page | Complete | Signup, predictions and awards, Ask, keyboard tabs, desktop and mobile rendering pass in real Chrome. |
 | 6 | Release checks and reviewer handoff | Local checks complete, hosting blocked | Build, isolated database, contract, container restart, browser, and 50-client checks pass. Hosted URL and HTTPS/WSS verification need an authorized hosting connection. |
 | 7 | Innings summaries | Complete | Three persisted highlights cover score, tied leading batters, and tied highest-scoring overs. Incomplete overs and provider fallback are tested. Recap selector recovers recent innings. |
@@ -18,7 +18,7 @@ Build and verify a live cricket match centre for the hiring assessment. The app 
 
 Update the tracker in this file as work progresses. Record any blocker, the next action, and links to verification evidence in the handoff section. Mark a phase complete when its exit condition has been verified.
 
-The updated app is running at http://localhost:3001. See [README.md](README.md) for setup and hosting instructions and [reports/verification.md](reports/verification.md) for evidence. PostgreSQL 17 uses local port 55432. Redis 7 uses local port 56379. The optional scaling profile serves two app instances on ports 3002 and 3003. AI credentials and model are configured, and the live provider returned HTTP 429 with credit_balance_exhausted. See reports/hosted-ai.json. A public reviewer demo also requires a connected compatible hosting account. Later offline, voice, and push bonuses remain deferred.
+The updated app is running at http://localhost:3001 with Groq and openai/gpt-oss-20b selected. See [README.md](README.md) for provider configuration and [reports/hosted-ai.json](reports/hosted-ai.json) for real-key verification. Provider keys remain server-side. Free-tier background budgets and cached commentary styles preserve interactive capacity. PostgreSQL uses local port 55432 and Redis uses 56379. The scaling profile serves ports 3002 and 3003. A public reviewer demo requires a connected compatible hosting account. Later offline, voice, and push bonuses remain deferred.
 
 ## 1. Bootstrap and PostgreSQL
 
@@ -91,10 +91,10 @@ Verify the documented flow from a clean checkout or equivalent isolated setup. R
 
 | Item | Current record |
 | --- | --- |
-| Latest verified build and test commands | Build, four unit checks, isolated database checks, fourteen integration checks, browser walkthrough, and the recorded 50-client test pass. The quota regression test verifies safe diagnostics and suspension of repeat billing-failure calls. Redis and production scaling evidence is in reports/redis.json and reports/redis-containers.json. |
+| Latest verified build and test commands | Build, nine unit checks, fourteen integration checks, browser walkthrough, and Redis regression checks pass. Real-key provider verification and normal-preview checks pass. Previous database, 50-client, and production scaling evidence remains in reports. |
 | Local preview and 50-client measurements | http://localhost:3001. The recorded 50-client range contains 12 deliveries per client and 597 live samples. p50 1.3108 ms, p95 2.9101 ms, p99 3.1134 ms, max 3.4693 ms. Zero gaps, duplicates, or reorders. Reconnect catch-up 23 ms. Shared monotonic timing on one Windows host. See reports/ws-local.json. |
-| Hosted provider checks and reviewer URL | Provider credentials are present. Live verification is blocked by exhausted API credit balance. Chat reports moderation unavailable. Commentary and supported Ask questions use factual fallbacks. Public hosting remains unconfigured. |
-| Next action | Resolve the provider's credit balance, rerun npm run verify:ai, and restart the app. Public deployment needs an authorized hosting connection. |
+| Hosted provider checks and reviewer URL | Groq real-key checks pass in an isolated database and on the running preview. The API key is excluded from Git, frontend artifacts, and public responses. Public hosting, HTTPS/WSS, and hosted latency remain unverified. |
+| Next action | Public deployment needs an authorized hosting connection. Rotate any key shared in chat and update GROQ_API_KEY in .env, then restart the app. |
 
 Use the shared plan during implementation and verification in one builder thread. The planned builder model is 6.2 Sol Extra High. Once the application is runnable, the planned focused review uses 6.1 Medium and starts with the README and recorded evidence. Rerun relevant checks for small fixes. For larger findings, record the failing behavior, reproduction steps, and affected files. Close the handoff with verified passes, failures, open checks, material decisions, and links to evidence.
 

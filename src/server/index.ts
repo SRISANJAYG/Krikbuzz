@@ -10,9 +10,14 @@ import { recordDelivery, randomOutcome } from "./engine.js";
 import { AiService, startCommentary } from "./ai.js";
 import { startSummaries } from "./summaries.js";
 import { startRedis, startRelay } from "./redis.js";
+import { providerConfig } from "./providers.js";
 
 const stopRedis = await startRedis();
 const ai = new AiService();
+const selectedProvider = providerConfig();
+console.log(
+  `AI provider ${selectedProvider.name}, model ${selectedProvider.model || "unconfigured"}, key ${selectedProvider.apiKey ? "configured" : "missing"}`,
+);
 const app = createApp(ai);
 const clientDirectory = fileURLToPath(new URL("../../dist/", import.meta.url));
 if (existsSync(clientDirectory)) {

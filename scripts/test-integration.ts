@@ -10,7 +10,15 @@ await admin.connect();
 const name = `krikbuzz_integration_${randomBytes(8).toString("hex")}`;
 const url = new URL(process.env.DATABASE_URL);
 url.pathname = `/${name}`;
-const env = { ...process.env, DATABASE_URL: url.toString(), REDIS_URL: '' };
+const env = {
+  ...process.env,
+  DATABASE_URL: url.toString(),
+  REDIS_URL: "",
+  AI_PROVIDER: "custom",
+  AI_API_KEY: "integration-test-key",
+  AI_MODEL: "integration-test-model",
+  AI_BASE_URL: "http://127.0.0.1:1",
+};
 try {
   await admin.query(`CREATE DATABASE "${name}"`);
   const migration = spawnSync(

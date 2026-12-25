@@ -6,7 +6,7 @@ Verified on 25 December 2026 using Windows, Node.js 24.10.0, PostgreSQL 17 in Do
 | --- | --- |
 | `npm.cmd run env:init` | Preserves the existing environment. A new setup generates a random signing secret. |
 | `npm.cmd run db:migrate` twice | Both application migrations applied successfully. Repeating the command succeeds. |
-| `npm.cmd test` | Four checks pass for health, bucket boundaries and adjacent awards, rolling-window limits, and safe provider quota diagnostics with paused retries. |
+| `npm.cmd test` | Nine checks pass, including Groq key separation, legacy and custom compatibility, real request shape with a test transport, background budget isolation, concurrent request caps, and Retry-After recovery. |
 | `npm.cmd run test:db` | Isolated schema, repeated migrations, demo seeding, and repeated admin provisioning pass. |
 | `npm.cmd run test:integration` | Fourteen checks pass for the existing contract, summaries with ties and partial overs, persisted fallback, and atomic outbox rollback. |
 | `npm.cmd run build` | Strict TypeScript checking and Vite production compilation pass. |
@@ -17,7 +17,8 @@ Verified on 25 December 2026 using Windows, Node.js 24.10.0, PostgreSQL 17 in Do
 | Isolated production container | Frontend, health, native password hashing, signup, prediction submission, Ask, and persistence across restart pass. The test container and its database were removed afterward. |
 | `npm.cmd run test:redis` | Two real processes share scores, standings, approved chat, and atomic quotas. Duplicate envelopes, Redis stop/start, durable recovery, and simulator/relay failover pass. |
 | Production Redis Compose profile | Both app containers are healthy, serve the redesigned interface, receive six matching live snapshots, and expose persisted recaps. |
-| `npm.cmd run verify:ai` | A live request returned HTTP 429 with credit_balance_exhausted. Provider credentials are configured. Successful hosted responses remain blocked by the account balance. See reports/hosted-ai.json. |
+| `npm.cmd run verify:ai` | Eight real Groq requests pass with zero live fallbacks. Normal HTTP routes, PostgreSQL, and WebSockets verify commentary, moderated chat, summary ordering, and all four grounded Ask intents. A separate deliberate transport outage verifies fallback behavior. See reports/hosted-ai.json. |
+| Running preview | Groq is selected on port 3001. Respectful chat returns 201 and reaches a live socket, a threat returns 422, and Ask matches its stored score snapshot. See reports/live-runtime.json. |
 
 The browser walkthrough verifies a real signup, prediction submission and award, and an Ask answer checked against batter runs at its stated bound. It reloads a phone-sized browser offline and compares its recovered score against a continuously connected desktop browser. The refined lavender design uses larger reading text and score typography, a stronger contrast hierarchy, and deliveries grouped by over with an all-deliveries/key-moments filter. Checks cover 320px, 390px, 768px, and desktop widths. Feed and recap copy is at least 13px with tested contrast above 4.5:1 against white. Screenshots disable transitions so they capture the selected tab's final state. See [browser.json](browser.json), [desktop.png](desktop.png), and [mobile.png](mobile.png).
 
@@ -25,8 +26,10 @@ The latest 50-client run used shared sequences 1147–1158 and 597 live samples.
 
 The production container restart retained the user session and prediction, resumed its sequence, retained every prior delivery, and returned a score matching its stored delivery snapshot. See [container.json](container.json).
 
-The configured key and model were used for a live provider check. The provider returned HTTP 429 with credit_balance_exhausted. Diagnostics retain the status and code while omitting credentials and the raw provider body. Billing failures pause further automatic requests until restart. Local commentary uses factual fallback wording, and supported Ask questions use deterministic intent matching with stored facts. Hosted moderation and successful model responses remain unverified. The provider documents the error as a depleted balance requiring a billing check. [Official error guidance](https://developers.openai.com/api/docs/guides/error-codes)
+Real Groq verification used openai/gpt-oss-20b with the supplied API key. It passed commentary persistence, REST replay and socket delivery, approved and blocked chat, summary ordering, and score, run-rate, top-scorer, and recent-delivery Ask classifications. Live calls used zero fallbacks. Two fallback paths were exercised separately with an explicit transport failure. The verification database was removed afterward. A separate check passed against the normally running preview.
+
+Keys remain in the ignored server environment. A scan of three frontend text artifacts and checks against public capability and environment-file responses found neither configured provider key. The report includes provider name, model, and endpoint origin and omits secrets and raw provider error bodies. The key shared in chat should be rotated through its provider console and replaced directly in .env.
 
 The Redis check uses an explicit local HTTP provider test double, and its success verifies adapter wiring and shared infrastructure. The recorded Redis interruption retained five pending outbox events, and both clients recovered without sequence errors. Killing the elected process transferred simulator and relay ownership to the survivor. See [redis.json](redis.json). The two production containers additionally passed a shared live range and recap read. See [redis-containers.json](redis-containers.json).
 
-A compatible hosting account is not connected. The public reviewer URL, HTTPS/WSS checks, and hosted latency measurements remain open. Innings recaps and Redis scaling are implemented. Offline scorecards, voice, and push remain later bonus features in PLAN.md.
+A compatible hosting account is not connected. The public reviewer URL, HTTPS/WSS checks, hosted latency measurements, and public multi-instance live-provider load remain unverified. Long-running free-tier availability depends on account quotas. Innings recaps and Redis scaling are implemented. Offline scorecards, voice, and push remain later bonus features in PLAN.md.
