@@ -1,0 +1,107 @@
+{
+  "timestamp": "2026-12-26T09:27:08.900Z",
+  "url": "https://krikbuzz-live-sglv.onrender.com",
+  "commit": "8ab2affcebb5d193b5bb96550e6a5e8b3342be3a",
+  "deploy": "dep-dcnoftu8bjmc7383vd0g",
+  "model": "openai/gpt-oss-20b",
+  "observations": [
+    {
+      "check": "health",
+      "passed": true,
+      "details": {}
+    },
+    {
+      "check": "two clients replay then receive live events in order",
+      "passed": true,
+      "details": {
+        "streams": [
+          [
+            3413,
+            3414,
+            3415,
+            3416,
+            3417,
+            3418
+          ],
+          [
+            3413,
+            3414,
+            3415,
+            3416,
+            3417,
+            3418
+          ]
+        ]
+      }
+    },
+    {
+      "check": "historical delivery survives both redeployments",
+      "passed": true,
+      "details": {}
+    },
+    {
+      "check": "fan signup",
+      "passed": true,
+      "details": {}
+    },
+    {
+      "check": "login",
+      "passed": true,
+      "details": {}
+    },
+    {
+      "check": "fan cannot simulate",
+      "passed": true,
+      "details": {
+        "status": 403
+      }
+    },
+    {
+      "check": "unauthenticated cannot simulate",
+      "passed": true,
+      "details": {
+        "status": 401
+      }
+    },
+    {
+      "check": "Ask matches cited persisted score",
+      "passed": true,
+      "details": {
+        "answer": "As of ball #3420, in innings 135, Coastal XI are 10/0 after 0.5 overs."
+      }
+    },
+    {
+      "check": "real moderation accepts safe chat",
+      "passed": true,
+      "details": {
+        "status": 201
+      }
+    },
+    {
+      "check": "real moderation rejects abuse",
+      "passed": true,
+      "details": {
+        "status": 422,
+        "code": "CHAT_BLOCKED"
+      }
+    },
+    {
+      "check": "leaderboard accessible",
+      "passed": true,
+      "details": {}
+    },
+    {
+      "check": "commentary is present with source metadata",
+      "passed": true,
+      "details": {
+        "providerLines": 23,
+        "fallbackLines": 0
+      }
+    }
+  ],
+  "passed": true,
+  "limitations": [
+    "Password posted in chat must be rotated privately.",
+    "Finite free provider quotas and shared hosting quotas prevent a future uptime guarantee."
+  ]
+}

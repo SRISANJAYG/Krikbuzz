@@ -1,0 +1,9 @@
+{
+  "timestamp": "2026-12-26T09:23:01.143Z",
+  "safeStatus": 503,
+  "abuseStatus": 503,
+  "safeCode": "MODERATION_UNAVAILABLE",
+  "abuseCode": "MODERATION_UNAVAILABLE",
+  "passed": false,
+  "note": "One recovery check after the initial post-redeploy moderation outage. No credentials or tokens recorded."
+}

@@ -1,0 +1,13 @@
+{
+  "timestamp": "2026-12-26T09:23:17.967Z",
+  "model": "openai/gpt-oss-120b",
+  "status": 429,
+  "code": "rate_limit_exceeded",
+  "limits": {
+    "retry-after": "864",
+    "x-ratelimit-limit-requests": "100",
+    "x-ratelimit-remaining-requests": "0",
+    "x-ratelimit-reset-requests": "24h0m0s"
+  },
+  "responseValid": false
+}

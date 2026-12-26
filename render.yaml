@@ -1,5 +1,5 @@
 # Free web service with an externally managed PostgreSQL database.
-# Use a Supabase session-pooler URL (port 5432), with sslmode=require.
+# Use a Supabase session-pooler URL (port 5432), with sslmode=verify-full.
 # Free Render services sleep when idle. Continuous uptime needs separate review.
 services:
   - type: web
@@ -27,7 +27,11 @@ services:
       - key: AI_PROVIDER
         value: groq
       - key: GROQ_MODEL
-        value: openai/gpt-oss-120b
+        value: openai/gpt-oss-20b
+      - key: AI_MAX_REQUESTS_PER_DAY
+        value: "55"
+      - key: AI_BACKGROUND_REQUESTS_PER_DAY
+        value: "20"
       - key: GROQ_API_KEY
         sync: false
       - key: REDIS_URL

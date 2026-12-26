@@ -1,0 +1,94 @@
+{
+  "timestamp": "2026-12-26T09:21:33.712Z",
+  "url": "https://krikbuzz-live-sglv.onrender.com",
+  "commit": "8ab2affcebb5d193b5bb96550e6a5e8b3342be3a",
+  "deploy": "dep-dcnoddn40ujc73fp8i0g",
+  "observations": [
+    {
+      "check": "health",
+      "passed": true,
+      "details": {}
+    },
+    {
+      "check": "database-backed simulator advances",
+      "passed": true,
+      "details": {
+        "fromSeq": 3287,
+        "toSeq": 3290
+      }
+    },
+    {
+      "check": "ordered HTTP catch-up",
+      "passed": true,
+      "details": {
+        "count": 3
+      }
+    },
+    {
+      "check": "historical delivery retained across redeploy",
+      "passed": true,
+      "details": {
+        "firstSeq": 18
+      }
+    },
+    {
+      "check": "fan signup",
+      "passed": true,
+      "details": {
+        "status": 201
+      }
+    },
+    {
+      "check": "fan login",
+      "passed": true,
+      "details": {
+        "status": 200
+      }
+    },
+    {
+      "check": "fan cannot simulate",
+      "passed": true,
+      "details": {
+        "status": 403
+      }
+    },
+    {
+      "check": "unauthenticated cannot simulate",
+      "passed": true,
+      "details": {
+        "status": 401
+      }
+    },
+    {
+      "check": "Ask score matches cited stored delivery",
+      "passed": true,
+      "details": {
+        "status": 200,
+        "answer": "As of ball #3293, in innings 130, Metro XI are 18/0 after 1.4 overs. Target 56."
+      }
+    },
+    {
+      "check": "real moderation accepts safe chat",
+      "passed": false,
+      "details": {
+        "status": 503,
+        "unavailableCode": "MODERATION_UNAVAILABLE"
+      }
+    },
+    {
+      "check": "real moderation rejects abuse",
+      "passed": false,
+      "details": {
+        "status": 503,
+        "code": "MODERATION_UNAVAILABLE"
+      }
+    },
+    {
+      "check": "leaderboard accessible",
+      "passed": true,
+      "details": {}
+    }
+  ],
+  "passed": false,
+  "credentialNote": "Render accepted the supplied database credential on a new deployment. Because that password was posted in chat, private credential rotation remains pending. No credential or bearer token is recorded in this report."
+}

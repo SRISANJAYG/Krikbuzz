@@ -1,0 +1,14 @@
+{
+  "timestamp": "2026-12-26T09:23:43.613Z",
+  "model": "openai/gpt-oss-20b",
+  "status": 200,
+  "limits": {
+    "x-ratelimit-limit-requests": "100",
+    "x-ratelimit-limit-tokens": "8000",
+    "x-ratelimit-remaining-requests": "64",
+    "x-ratelimit-remaining-tokens": "7696",
+    "x-ratelimit-reset-requests": "8h38m24s",
+    "x-ratelimit-reset-tokens": "2.28s"
+  },
+  "responseValid": true
+}

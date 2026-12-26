@@ -1,0 +1,12 @@
+{
+  "timestamp": "2026-12-26T09:28:02.896Z",
+  "url": "https://krikbuzz-live-sglv.onrender.com",
+  "passed": true,
+  "adminLogin": 200,
+  "adminSimulation": 200,
+  "storedSeq": 3443,
+  "replayVerified": true,
+  "tlsCertificateVerification": true,
+  "note": "An ephemeral admin account was provisioned with Argon2id via the authorized database connection. Its token and password were never recorded. One extra demo delivery was persisted.",
+  "temporaryAdminRemoved": true
+}

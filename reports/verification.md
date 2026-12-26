@@ -2,6 +2,16 @@
 
 The application was verified locally and on [the free public deployment](https://krikbuzz-live-sglv.onrender.com). [Submission checklist](../SUBMISSION.md)
 
+## Latest hosted checks — 26 December, 09:27–09:29 UTC
+
+Runtime `8ab2affcebb5d193b5bb96550e6a5e8b3342be3a` deployed successfully after fixing an incomplete Render `DATABASE_URL`. TLS certificate/hostname verification remain enabled. [Final hosted checks](hosted-release.json) passed: health, two clients receiving ordered replay followed by live balls, retained historical delivery 18, signup/login, fan 403 and unauthenticated 401 from simulation, grounded Ask checked against its cited stored score, real safe-chat 201, abuse 422, leaderboard and provider commentary (23 provider lines observed). [Positive hosted admin simulation](hosted-admin.json) returned 200 and the extra delivery replayed from storage; its ephemeral admin account was removed afterward.
+
+The initial [post-redeploy check](hosted-post-redeploy.json) and [moderation recovery check](moderation-post-redeploy.json) exposed a genuine provider outage: [120B returned 429 with zero requests remaining](provider-post-redeploy.json). [20B had available capacity and returned valid JSON](provider-alternative-capacity.json). Render now uses `openai/gpt-oss-20b`, 55 app requests/day and at most 20 background requests/day. Account limits remain authoritative; per-process budgets reset on restart unless Redis is used. All AI remains subject to finite free quotas. Chat fails closed when moderation is unavailable.
+
+The old database password is [verified rejected](credential-rotation.json) with PostgreSQL code 28P01; the replacement successfully connected for the hosted admin check. Because the replacement was also posted in chat, another private rotation remains an owner action. The latest monitor observation reported Up, checked every 5m, with 7m34s continuous uptime after recovery; an incident was recorded during the earlier failed credential deployment. Future availability through 31 January and the owner's personal submission declaration cannot be verified in advance. The sections below retain earlier measurements and their limitations.
+
+The final public submission audit passed at 09:30 UTC: public repository created after unlock, guest page, health/demo endpoints, required documents, and configured credential/provider-pattern checks (95 working files and 266 historical blobs). A separate [exact-value database credential audit](database-secret-audit.json) found neither password supplied in chat in public working files or reachable historical blobs. Ignored local environment files were preserved. No application source changed during these credential/model repairs; the earlier passing production build and 16 unit tests remain applicable.
+
 ## Hosted verification — 25 December 2026
 
 Runtime commit `ed09742301de4ddd7b04ea0364b5cec2f1f27f26` runs on Render Free with Supabase PostgreSQL and Groq `openai/gpt-oss-120b`. Secrets remain server-side. Supabase certificate and hostname verification are enabled using its bundled public root CA.

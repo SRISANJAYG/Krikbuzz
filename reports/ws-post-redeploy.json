@@ -1,0 +1,28 @@
+{
+  "timestamp": "2026-12-26T09:21:52.238Z",
+  "url": "https://krikbuzz-live-sglv.onrender.com",
+  "clients": 2,
+  "since": 3294,
+  "streams": [
+    [
+      3295,
+      3296,
+      3297,
+      3298,
+      3299,
+      3300,
+      3301
+    ],
+    [
+      3295,
+      3296,
+      3297,
+      3298,
+      3299,
+      3300,
+      3301
+    ]
+  ],
+  "passed": true,
+  "note": "Post-redeployment functional WSS check: three missed deliveries followed by live events, ordered on both clients. Latency is measured separately in ws-cloud.json."
+}
