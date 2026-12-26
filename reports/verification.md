@@ -20,6 +20,10 @@ The free-tier follow-up added lossless archival and traffic reductions. All 19 i
 
 The first GitHub cloud availability check [passed](https://github.com/SRISANJAYG/Krikbuzz/actions/runs/51827263544). Its five-minute schedule sends no requests after 31 January 2027, 23:59 IST. The old exposed Groq key was revoked with owner approval. A hosted read-only SQL check observed five archives retaining 259 deliveries in 14,148 compressed bytes; full HTTP and WebSocket history replay passed. [Hosted archive evidence](hosted-archives.json)
 
+Final runtime `3b0fd108e55169c2fe6fabbba65906a01c954b74` deployed successfully on 26 December. [CI passed](https://github.com/SRISANJAYG/Krikbuzz/actions/runs/51923399244). Signup/login, fan rejection from admin simulation, Ask matched against its stored score, real safe-chat approval (201) and abuse blocking (422) passed again. An actual Chrome Incognito window displayed the live score and subsequent deliveries without a hosting login. [Final hosted results](hosted-final.json)
+
+Monitoring follow-up: the two observed scheduled GitHub runs were at 22:55 UTC on 25 December and 02:45 UTC on 26 December, despite a five-minute cron. They succeeded but are too widely spaced to prevent Render sleep reliably. A dedicated free five-minute monitor remains pending UptimeRobot sign-in. GitHub Actions is retained as a functional smoke check, not treated as proof of always-on hosting. Database password rotation and positive hosted admin simulation remain unverified; personal submission declarations remain the owner's responsibility.
+
 The local application review ran on Windows with Node.js 24, PostgreSQL 17, and Chrome.
 
 | Check | Result and evidence |

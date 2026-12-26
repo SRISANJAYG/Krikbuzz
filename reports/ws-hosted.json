@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-25T17:43:20.752Z",
+  "timestamp": "2026-12-25T18:14:59.096Z",
   "environment": {
     "host": "LAPTOP-70HLM0T9",
     "platform": "win32",
@@ -11,36 +11,36 @@
   "timing": "bounded-wall",
   "clockCalibration": {
     "initial": {
-      "lower": 96,
-      "upper": 273,
+      "lower": 50,
+      "upper": 225,
       "samples": 10
     },
     "final": {
-      "lower": 100,
-      "upper": 286,
+      "lower": 51,
+      "upper": 225,
       "samples": 10
     },
     "driftAllowanceMs": 25
   },
   "clients": 50,
   "sharedRange": [
-    207,
-    218
+    1122,
+    1133
   ],
   "deliveriesPerClient": 12,
   "sampleCount": 597,
   "latencyMs": {
-    "p50": 214,
-    "p95": 225,
-    "p99": 225,
-    "max": 228
+    "p50": 216,
+    "p95": 231,
+    "p99": 239,
+    "max": 239
   },
   "cadenceMs": {
-    "min": 1289,
-    "max": 2085,
-    "average": 1936.6363636363637
+    "min": 2295,
+    "max": 2695,
+    "average": 2569.5454545454545
   },
-  "reconnectCatchupMs": 909,
+  "reconnectCatchupMs": 1009,
   "gaps": 0,
   "duplicates": 0,
   "reorders": 0,

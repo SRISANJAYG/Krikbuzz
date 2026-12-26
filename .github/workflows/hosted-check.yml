@@ -1,0 +1,33 @@
+name: Hosted acceptance check
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sockets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --omit=dev
+      - run: npm run test:ws -- --clients 50 --url https://krikbuzz-live-sglv.onrender.com --output reports/ws-cloud.json
+      - name: Record measurement
+        if: always()
+        run: |
+          node --input-type=module <<'NODE'
+          import { existsSync, readFileSync, appendFileSync } from 'node:fs';
+          const file = 'reports/ws-cloud.json';
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY, existsSync(file)
+            ? '```json\n' + readFileSync(file, 'utf8') + '```\n'
+            : 'No valid timing result was written. Check the failed step; an earlier result is not substituted.\n');
+          NODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hosted-acceptance
+          path: reports/ws-cloud.json
+          if-no-files-found: warn

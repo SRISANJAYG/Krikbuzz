@@ -76,7 +76,7 @@ const report = {
   localPassed,
   local: { missing, missingReadmeSections, workingFilesScanned: files.length, historicalBlobsScanned: historicalBlobs, secretFindings: findings, firstLocalCommit: git("log", "--reverse", "--format=%aI").trim().split("\n")[0] },
   publicChecks,
-  unverified: ["Checks not performed against a live URL remain pending.", "Hosted 50-client latency, browser walkthrough, provider quota, restart persistence and moderation need deployed evidence.", "Owner must confirm account/billing continuity through 31 January 2027, old-key revocation, and their personal authorship/understanding declaration."],
+  notCoveredByThisAudit: ["Operational tests (50-client latency, browser checks, persistence and real moderation) are recorded separately in reports/verification.md.", "This point-in-time audit cannot establish future availability or provider capacity through 31 January 2027.", "Credential revocation/rotation and the owner's personal authorship/understanding declaration require separate verification."],
   scanScope: "Configured local credentials and common Groq/OpenAI key patterns in working files and reachable Git history. Values/lines are never emitted. This targeted scan cannot detect every secret format.",
 };
 mkdirSync("reports", { recursive: true });

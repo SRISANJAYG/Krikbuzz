@@ -1,0 +1,61 @@
+{
+  "timestamp": "2026-12-26T08:48:21.932Z",
+  "url": "https://krikbuzz-live-sglv.onrender.com",
+  "commit": "3b0fd108e55169c2fe6fabbba65906a01c954b74",
+  "observations": [
+    {
+      "check": "fan signup",
+      "passed": true,
+      "details": {
+        "status": 201,
+        "role": "fan"
+      }
+    },
+    {
+      "check": "login",
+      "passed": true,
+      "details": {
+        "status": 200
+      }
+    },
+    {
+      "check": "fan cannot simulate",
+      "passed": true,
+      "details": {
+        "status": 403
+      }
+    },
+    {
+      "check": "Ask matches stored score",
+      "passed": true,
+      "details": {
+        "answer": "As of ball #2767, in innings 109, Coastal XI are 22/1 after 1.4 overs."
+      }
+    },
+    {
+      "check": "AI moderation allows safe chat",
+      "passed": true,
+      "details": {
+        "status": 201
+      }
+    },
+    {
+      "check": "AI moderation blocks abuse",
+      "passed": true,
+      "details": {
+        "status": 422,
+        "error": {
+          "code": "CHAT_BLOCKED",
+          "message": "That message was blocked. Please keep the conversation respectful."
+        }
+      }
+    }
+  ],
+  "passed": true,
+  "incognito": {
+    "verified": true,
+    "browser": "Chrome private window",
+    "hostingLoginRequired": false,
+    "liveScoreAdvanced": true
+  }
+}
