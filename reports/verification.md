@@ -26,6 +26,8 @@ Monitoring follow-up: the two observed scheduled GitHub runs were at 22:55 UTC o
 
 The final runtime passed the independent Linux cloud [50-client acceptance workflow](https://github.com/SRISANJAYG/Krikbuzz/actions/runs/51924327166) on 26 December at 08:52 UTC. Each client received 12 deliveries; 597 live latency samples had conservative upper bounds p50 198 ms, p95 212 ms, p99 215 ms and maximum 218 ms. Maximum ball interval was 2.694 s; reconnect catch-up took 993 ms with zero gaps, duplicates or reorders. [Raw cloud report](ws-cloud.json). Two preceding Windows-to-host runs were inconclusive because their clock uncertainty changed beyond the allowed 25 ms; the measurement guard was retained. These short runs establish observed performance, not future uptime or capacity at 100,000 fans.
 
+Before database password rotation, the production build (including TypeScript checking), all 16 unit tests and public submission audit passed again on 26 December at 09:07 UTC. The audit found no configured credentials or supported secret patterns in 86 working files and 264 historical blobs. Post-rotation database reconnect and hosted checks remain pending until the owner completes the credential change and Render secret update.
+
 The local application review ran on Windows with Node.js 24, PostgreSQL 17, and Chrome.
 
 | Check | Result and evidence |
