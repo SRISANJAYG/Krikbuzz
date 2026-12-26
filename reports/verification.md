@@ -16,6 +16,10 @@ Limits: GPT-OSS 20B returned an actual daily-quota 429 before the deployment swi
 
 ## Local verification
 
+The free-tier follow-up added lossless archival and traffic reductions. All 19 integration tests passed, including full/bounded archived replay, integrity failures and cache invalidation after a second writer. The final two-minute local capacity sample included seeded old-fixture archival and 46 new deliveries. Extrapolated 31-day traffic was about 2.92 GB toward PostgreSQL and 3.66 GB from it, before TLS, users and real provider calls. These are separate hosting/database traffic directions, not a guaranteed bill or a load test. [Reproducible measurement](capacity-local.json)
+
+The first GitHub cloud availability check [passed](https://github.com/SRISANJAYG/Krikbuzz/actions/runs/51827263544). Its five-minute schedule sends no requests after 31 January 2027, 23:59 IST. The old exposed Groq key was revoked with owner approval. A hosted read-only SQL check observed five archives retaining 259 deliveries in 14,148 compressed bytes; full HTTP and WebSocket history replay passed. [Hosted archive evidence](hosted-archives.json)
+
 The local application review ran on Windows with Node.js 24, PostgreSQL 17, and Chrome.
 
 | Check | Result and evidence |

@@ -1,0 +1,10 @@
+{
+  "timestamp": "2026-12-25T18:14:38.977Z",
+  "deployedCommit": "f77f745b711c2a6c06d5ae505dbfe8705b5f36e3",
+  "passed": true,
+  "httpReplayCount": 1125,
+  "websocketReplayThrough": 1125,
+  "retainedSeq18": true,
+  "gapsAndDuplicates": 0,
+  "note": "Full HTTP and WebSocket replay after deployment with lossless archives enabled. Database archive row counts checked separately."
+}

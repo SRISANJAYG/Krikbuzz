@@ -56,6 +56,8 @@ Foreign keys connect deliveries and targets to innings and predictions to their 
 
 With `ARCHIVE_OLD_FIXTURES=true`, a leader-only worker atomically moves completed fixtures older than the latest three into Brotli archives after commentary and summaries finish. It validates a compression round trip before replacing live rows. Replay reads live and archived rows in one repeatable-read snapshot, checks archive integrity, orders by sequence and applies the original cutoff/limit. Every delivery, score and commentary remains recoverable; this is storage compaction rather than retention expiry. Current scoring and grounded Ask use the unarchived fixtures. Scoring SQL uses prepared statements on session-pooled connections, reuses transaction-local state and updates only the batter who faced the delivery to limit database traffic.
 
+The scoring process also retains the last committed batting/history frame. It may reuse that frame only when its sequence and innings equal the values just read under the database match lock. A second writer, a restart or an innings change forces a database reload. Frames are replaced only after commit, so failed transactions cannot advance cached facts. Static roster metadata refreshes every minute. External Ask and replay continue to read persisted data.
+
 ## Scoring, predictions and publication
 
 `recordDelivery` serializes work per match. Its database transaction locks the match row, locks the current prediction target, applies the delivery, updates strike and innings state, increments the sequence, inserts the delivery, settles or voids predictions, and saves the resulting snapshot. In Redis mode it also inserts the event into the outbox. Only committed state is published.

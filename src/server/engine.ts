@@ -1,5 +1,7 @@
 import { randomUUID, randomInt } from "node:crypto";
 import { preparedQuery } from "./db.js";
+import type { ScoringDelivery } from "./scorecard.js";
+import type { Batter } from "../shared/types.js";
 import type { PoolClient } from "pg";
 import { z } from "zod";
 import { HttpError } from "./errors.js";
@@ -102,6 +104,7 @@ async function settle(
 }
 const queues = new Map<string, Promise<unknown>>();
 const metadata = new Map<string, { refreshedAt: number; title: string; teams: string[]; rosters: string[][] }>();
+const frames = new Map<string, { seq: number; innings: number; batters: Batter[]; deliveries: ScoringDelivery[] }>();
 export function recordDelivery(
   id: string,
   outcome: Outcome,
@@ -137,12 +140,17 @@ async function commitDelivery(
     if (!selected) throw new HttpError(404, "MATCH_NOT_FOUND", "Match not found.");
     const match: MatchRow = freshMetadata ? { ...freshMetadata, ...selected } : selected;
     if (!freshMetadata) metadata.set(id, { refreshedAt: Date.now(), title: match.title, teams: match.teams, rosters: match.rosters });
+    const previousFrame = frames.get(id);
+    // Only reuse derived facts when the locked database sequence still matches.
+    // Another writer or a restart forces a fresh database read.
+    const frame = previousFrame?.seq === match.last_seq && previousFrame.innings === match.current_innings ? previousFrame : undefined;
     let innings = (
       await preparedQuery<InningsRow>(client,
-        "SELECT * FROM innings WHERE match_id=$1 AND id=$2",
+        frame ? "SELECT id,fixture,batting_team,status,runs,wickets,legal_balls,striker,non_striker,next_batter,result FROM innings WHERE match_id=$1 AND id=$2" : "SELECT * FROM innings WHERE match_id=$1 AND id=$2",
         [id, match.current_innings],
       )
     ).rows[0];
+    if (frame) innings.batters = structuredClone(frame.batters);
     if (innings.status === "completed") {
       match.current_innings++;
       if (innings.batting_team === 1) match.fixture++;
@@ -279,7 +287,13 @@ async function commitDelivery(
         [id, innings.id],
       );
     }
-    const score = await matchState(id, client, { match, innings, firstRuns: first.runs });
+    const scoreContext: { match: MatchRow; innings: InningsRow; firstRuns: number; deliveries?: ScoringDelivery[] } = { match, innings, firstRuns: first.runs };
+    if (frame?.innings === innings.id) scoreContext.deliveries = [...frame.deliveries, {
+      seq: match.last_seq, over_number: over, batter_id: name,
+      batter_runs: outcome.batterRuns, extra_runs: extraRuns,
+      extra_type: outcome.extraType, legal, wicket: outcome.wicket,
+    }];
+    const score = await matchState(id, client, scoreContext);
     await preparedQuery(client,
       "UPDATE deliveries SET snapshot=$3 WHERE match_id=$1 AND seq=$2",
       [id, match.last_seq, JSON.stringify(score)],
@@ -302,8 +316,9 @@ async function commitDelivery(
       completedOver || completed ? await leaderboard(id, client) : null;
     await enqueueEvent(client, id, ball);
     if (standings) await enqueueEvent(client, id, standings);
-    return { ball, standings };
+    return { ball, standings, history: scoreContext.deliveries! };
   });
+  frames.set(id, { seq: result.ball.seq, innings: result.ball.innings, batters: structuredClone(result.ball.score.batters), deliveries: result.history });
   publish(id, {
     ...result.ball,
     broadcastAt: Date.now(),

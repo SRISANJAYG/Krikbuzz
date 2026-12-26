@@ -1,0 +1,14 @@
+{
+  "timestamp": "2026-12-25T18:18:44.414Z",
+  "sampleSeconds": 120,
+  "postgresBytes": {
+    "outgoing": 130784,
+    "incoming": 163833
+  },
+  "deliveries": 46,
+  "projected31DayIdleDemoBytes": {
+    "outgoing": 2919098880,
+    "bothDirections": 6575851441
+  },
+  "note": "Local plaintext PostgreSQL proxy, seeded old fixtures to include archival, no viewers, real AI disabled. Extrapolation excludes TLS framing, provider traffic, user traffic and maintenance. Not a free-quota guarantee."
+}

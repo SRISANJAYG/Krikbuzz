@@ -676,3 +676,17 @@ test("lossless completed-fixture archives preserve bounded and full replay", asy
   await pool.query("UPDATE delivery_archives SET sha256=$1 WHERE match_id='archive' AND fixture=1", [original]);
   mode = "allow";
 });
+
+test("scoring frame cache reloads after a second writer commits", async () => {
+  await fixture("frame-cache");
+  const replica = await import(new URL("../src/server/engine.ts?replica", import.meta.url).href) as typeof import("../src/server/engine.js");
+  assert.notEqual(replica.recordDelivery, recordDelivery);
+  await deliver("frame-cache", one);
+  await replica.recordDelivery("frame-cache", { batterRuns: 4, extraType: null, wicket: false }, publish);
+  const event = await deliver("frame-cache", one);
+  const persisted = await matchState("frame-cache");
+  assert.equal(event.score.runs, 6);
+  assert.equal(event.seq, 3);
+  assert.deepEqual(event.score, persisted);
+  assert.equal(persisted.batters.reduce((sum, batter) => sum + batter.runs, 0), 6);
+});

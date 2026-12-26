@@ -51,7 +51,7 @@ export async function transaction<T>(work: (client: PoolClient) => Promise<T>) {
 export async function matchState(
   id: string,
   client?: Pick<PoolClient, "query">,
-  committed?: { match: MatchRow; innings: InningsRow; firstRuns: number },
+  committed?: { match: MatchRow; innings: InningsRow; firstRuns: number; deliveries?: ScoringDelivery[] },
 ): Promise<Match> {
   if (!client)
     return transaction(async (connection) => {
@@ -82,10 +82,11 @@ export async function matchState(
       [id],
     )
   ).rows;
-  const deliveries = (await preparedQuery<ScoringDelivery>(client,
+  const deliveries = committed?.deliveries || (await preparedQuery<ScoringDelivery>(client,
     "SELECT seq,over_number,batter_id,batter_runs,extra_runs,extra_type,legal,wicket FROM deliveries WHERE match_id=$1 AND innings=$2 AND seq<=$3 ORDER BY seq",
     [id, innings.id, match.last_seq],
   )).rows;
+  if (committed) committed.deliveries = deliveries;
   return {
     id: match.id,
     title: match.title,
