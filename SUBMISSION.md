@@ -21,7 +21,7 @@ Next I would measure large-scale fan-out and add an offline scorecard, wicket no
 - [x] Code and required documentation are published on the public main branch; the targeted credential/history audit passed.
 - [x] Unauthenticated HTTPS/API and WSS access passed. Guest Chrome, mobile and an actual Chrome Incognito window loaded the live score without a hosting login; the private-window score advanced.
 - [x] Hosted signup/login, fan rejection from admin simulation, replay, predictions and settlement, leaderboard, real moderated chat (201/422), provider commentary, grounded Ask, and persisted history across redeployment passed. Recaps rendered in the browser. Positive admin simulation remains verified locally rather than on the hosted service.
-- [x] The hosted 50-client check passed: maximum conservative latency bound 228 ms; reconnect catch-up 909 ms, no gaps, duplicates or reorders. [Timing and raw results](reports/ws-hosted.json).
+- [x] The final runtime passed an independent cloud 50-client check: maximum conservative latency bound 218 ms; maximum ball interval 2.694 s; reconnect catch-up 993 ms, no gaps, duplicates or reorders. [Timing and raw results](reports/ws-cloud.json), [successful workflow](https://github.com/SRISANJAYG/Krikbuzz/actions/runs/51924327166).
 - [ ] Persistent hosting/database and provider access remain available through 31 January 2027.
 - [ ] A dedicated free five-minute monitor is configured. GitHub's actual scheduled runs were hours apart, so its workflow alone is insufficient to prevent idle sleep. UptimeRobot login/setup remains pending.
 - [x] The older exposed Groq key was revoked with owner approval; the active replacement key remains configured.

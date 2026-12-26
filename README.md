@@ -31,7 +31,7 @@ For admin testing, set `ADMIN_EMAIL`, `ADMIN_NAME`, and `ADMIN_PASSWORD` (12 cha
 | Requirement | Verification status |
 | --- | --- |
 | M1–M2 Auth, roles, match, and scorecard | Verified. The simulator targets a 2.6-second interval and persists match history across fixtures. |
-| M3 WebSocket delivery and replay | Hosted 50-client check passed: maximum conservative latency bound 228 ms, maximum ball interval 2.085 s, ordered reconnect with no gaps or duplicates. [Hosted evidence](reports/ws-hosted.json). |
+| M3 WebSocket delivery and replay | Independent cloud 50-client check passed: maximum conservative latency bound 218 ms, maximum ball interval 2.694 s, ordered reconnect with no gaps, duplicates or reorders. [Hosted evidence](reports/ws-cloud.json). |
 | M4 Predictions and standings | Verified. Opening picks are available before their innings starts. The first delivery locks picks, and exact and adjacent picks earn 10 and 3 points respectively. |
 | M5–M6 Chat and AI | Hosted real commentary, safe-chat approval, abuse blocking (422), and grounded Ask verified. Free quota exhaustion was also observed; chat fails closed and factual fallbacks remain available. See the [verification record](reports/verification.md). |
 | M7 Mobile and accessibility | Verified in Chrome across phone and desktop sizes, including keyboard controls and reduced motion. |

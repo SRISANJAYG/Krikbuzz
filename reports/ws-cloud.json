@@ -1,0 +1,48 @@
+{
+  "timestamp": "2026-12-26T08:52:57.317Z",
+  "environment": {
+    "host": "ip-10-0-140-64",
+    "platform": "linux",
+    "node": "v24.24.0",
+    "cpu": "Intel(R) Xeon(R) 6975P-C",
+    "url": "https://krikbuzz-live-sglv.onrender.com"
+  },
+  "method": "Conservative live latency upper bounds from 10 uncached HTTP clock samples before and after the run. Offset lies between serverTime-clientReceive and serverTime-clientSend, with 1ms timestamp resolution and 25ms drift allowance. Assumes no intermediate server clock step and stable offset within the allowance; endpoint bounds and client wall/monotonic drift are checked. Replayed events excluded. Values include uncertainty, not estimated one-way latency.",
+  "timing": "bounded-wall",
+  "clockCalibration": {
+    "initial": {
+      "lower": -77,
+      "upper": 89,
+      "samples": 10
+    },
+    "final": {
+      "lower": -78,
+      "upper": 87,
+      "samples": 10
+    },
+    "driftAllowanceMs": 25
+  },
+  "clients": 50,
+  "sharedRange": [
+    2862,
+    2873
+  ],
+  "deliveriesPerClient": 12,
+  "sampleCount": 597,
+  "latencyMs": {
+    "p50": 198,
+    "p95": 212,
+    "p99": 215,
+    "max": 218
+  },
+  "cadenceMs": {
+    "min": 1364,
+    "max": 2694,
+    "average": 2487.181818181818
+  },
+  "reconnectCatchupMs": 993,
+  "gaps": 0,
+  "duplicates": 0,
+  "reorders": 0,
+  "passed": true
+}
