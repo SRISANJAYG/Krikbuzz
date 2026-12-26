@@ -1,0 +1,95 @@
+{
+  "timestamp": "2026-12-26T09:38:19.588Z",
+  "url": "https://krikbuzz-live-sglv.onrender.com",
+  "deploy": "dep-dcnokdt6e07s738ladtg",
+  "observations": [
+    {
+      "check": "health",
+      "passed": true,
+      "details": {}
+    },
+    {
+      "check": "ordered WSS replay followed by live deliveries",
+      "passed": true,
+      "details": {
+        "streams": [
+          [
+            3638,
+            3639,
+            3640,
+            3641,
+            3642,
+            3643
+          ],
+          [
+            3638,
+            3639,
+            3640,
+            3641,
+            3642,
+            3643
+          ]
+        ]
+      }
+    },
+    {
+      "check": "archived historical delivery retained",
+      "passed": true,
+      "details": {}
+    },
+    {
+      "check": "fan signup",
+      "passed": true,
+      "details": {}
+    },
+    {
+      "check": "login",
+      "passed": true,
+      "details": {}
+    },
+    {
+      "check": "fan denied admin simulation",
+      "passed": true,
+      "details": {
+        "status": 403
+      }
+    },
+    {
+      "check": "Ask matches stored score",
+      "passed": true,
+      "details": {
+        "answer": "As of ball #3645, in innings 144, Metro XI are 5/0 after 0.2 overs. Target 53."
+      }
+    },
+    {
+      "check": "real moderation allows safe chat",
+      "passed": true,
+      "details": {
+        "status": 201
+      }
+    },
+    {
+      "check": "real moderation blocks abuse",
+      "passed": true,
+      "details": {
+        "status": 422,
+        "code": "CHAT_BLOCKED"
+      }
+    },
+    {
+      "check": "commentary present",
+      "passed": true,
+      "details": {
+        "providerLines": 18,
+        "fallbackLines": 10
+      }
+    },
+    {
+      "check": "last password posted in chat is rejected",
+      "passed": true,
+      "details": {}
+    }
+  ],
+  "passed": true,
+  "credentialNote": "Owner reported private password rotation. Render successfully started with its saved database secret, auth writes and stored reads passed, and the previous exposed password is rejected. The new password was not requested or read."
+}

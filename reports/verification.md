@@ -1,8 +1,14 @@
 # Verification
 
-The application was verified locally and on [the free public deployment](https://krikbuzz-live-sglv.onrender.com). [Submission checklist](../SUBMISSION.md)
+The application was verified locally and on [the free public deployment](https://krikbuzz-live-sglv.onrender.com). Setup, feature status, limitations and AI-use disclosure are maintained in the [README](../README.md); the data model and trade-offs are in [ARCHITECTURE.md](../ARCHITECTURE.md).
 
-## Latest hosted checks — 26 December, 09:27–09:29 UTC
+## Final private-rotation checks — 26 December, 09:38 UTC
+
+The owner rotated the database password privately and updated Render. Deployment `dep-dcnokdt6e07s738ladtg` succeeded, acquired simulator leadership and served the live app. The new credential was not requested or read. [Post-rotation results](private-rotation.json) passed for database-backed health/read/write paths, two-client ordered WebSocket catch-up followed by live delivery, archived delivery 18, signup/login, fan rejection from admin simulation, grounded Ask matched against persisted data, real chat moderation (201 safe, 422 abusive), and commentary with both provider and factual fallback lines. The last password shared in chat was independently rejected by PostgreSQL. This supersedes the earlier private-rotation pending notes below.
+
+UptimeRobot remained Up with a five-minute interval and 16m18s continuous uptime at the final observation. Production build/TypeScript, all 16 unit tests and the public repository/history audit passed after removing the optional submission packet and its references. Required README, architecture documentation, environment template and lockfile remain present. Future service/provider availability through 31 January and the owner's personal authorship/understanding declaration remain outside point-in-time verification.
+
+## Deployment recovery checks — 26 December, 09:27–09:29 UTC
 
 Runtime `8ab2affcebb5d193b5bb96550e6a5e8b3342be3a` deployed successfully after fixing an incomplete Render `DATABASE_URL`. TLS certificate/hostname verification remain enabled. [Final hosted checks](hosted-release.json) passed: health, two clients receiving ordered replay followed by live balls, retained historical delivery 18, signup/login, fan 403 and unauthenticated 401 from simulation, grounded Ask checked against its cited stored score, real safe-chat 201, abuse 422, leaderboard and provider commentary (23 provider lines observed). [Positive hosted admin simulation](hosted-admin.json) returned 200 and the extra delivery replayed from storage; its ephemeral admin account was removed afterward.
 

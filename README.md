@@ -117,7 +117,7 @@ An active free UptimeRobot HTTP/S monitor checks `https://krikbuzz-live-sglv.onr
 
 The hosted Blueprint enables lossless completed-fixture archives and reduces repeated database traffic. Old deliveries remain available through the original replay API. Run `node scripts/measure-capacity.mjs` against local PostgreSQL to measure a disposable two-minute simulation; it refuses hosted database URLs. Its projections exclude real users, TLS and provider calls and must not be treated as quota guarantees. See [capacity evidence](reports/capacity-local.json) and [compression sample](reports/archive-capacity.json).
 
-Use the public checks in [SUBMISSION.md](SUBMISSION.md). For hosted socket timing run `npm.cmd run test:ws -- --clients 50 --url https://your-real-hostname --output reports/ws-hosted.json`. Remote runs use uncached clock samples and a drift allowance to report conservative latency bounds. Local runs use a shared monotonic clock. Run `npm.cmd run check:submission -- --check-public --url https://your-real-hostname` for public repository metadata and guest HTTP checks.
+See [verification results and known limitations](reports/verification.md). For hosted socket timing run `npm.cmd run test:ws -- --clients 50 --url https://your-real-hostname --output reports/ws-hosted.json`. Remote runs use uncached clock samples and a drift allowance to report conservative latency bounds. Local runs use a shared monotonic clock. Run `npm.cmd run check:submission -- --check-public --url https://your-real-hostname` for public repository metadata, guest HTTP checks and the required README, architecture and environment documents.
 
 ## Known limitations
 

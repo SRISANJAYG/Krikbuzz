@@ -9,7 +9,7 @@ const { values } = parseArgs({ options: {
   "check-public": { type: "boolean", default: false },
 } });
 const git = (...args: string[]) => execFileSync("git", args, { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
-const required = ["README.md", "ARCHITECTURE.md", "SUBMISSION.md", ".env.example", "package-lock.json"];
+const required = ["README.md", "ARCHITECTURE.md", ".env.example", "package-lock.json"];
 const missing = required.filter((name) => !existsSync(name));
 const readme = existsSync("README.md") ? readFileSync("README.md", "utf8") : "";
 const missingReadmeSections = ["Run locally", "Test logins", "Feature status", "Architecture", "API contract", "AI usage log"]
